@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Neustadt</title>
+<meta name="claude:search" content="Ein 3D-Städtebauspiel im Browser. Man zeichnet zuerst einen Plan auf ein Blatt Papier, baut danach Straßen, Häuser, Läden, Bäume und Straßenmöbel, gestaltet jedes Gebäude im Detail und schaut zu, wie Leute einziehen und Geld hereinkommt. City builder mit Tag und Nacht, Jahreszeiten und gelben Ortsschildern.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-phase="title">
+<canvas id="view" aria-label="Deine Stadt"></canvas>
+<div id="floats" aria-hidden="true"></div>
+
+<section id="title">
+  <form id="new">
+    <h1 class="sign"><b>Neustadt</b><span>Plane, baue und belebe deine Stadt</span></h1>
+    <div class="card">
+      <button type="button" id="resume" class="go" hidden></button>
+      <label for="cname">Wie heißt deine Stadt?</label>
+      <input id="cname" maxlength="24" value="Neustadt" autocomplete="off">
+      <fieldset><legend>Landschaft</legend><div class="seg" id="lands"></div></fieldset>
+      <fieldset><legend>Ziel der Runde</legend><div class="seg" id="levels"></div><p id="levelinfo"></p></fieldset>
+      <button class="go">Neue Runde starten</button>
+      <button type="button" id="demo" class="plain">Beispielstadt Sonnenau weiterbauen</button>
+      <div id="rounds"></div>
+    </div>
+  </form>
+</section>
+
+<section id="paper" aria-label="Skizze zeichnen">
+  <div class="pens" id="pens"></div>
+  <div id="sheet"><canvas id="draw"></canvas></div>
+  <div class="paperend"><p id="paperhint">Zeichne und schreibe auf, wie deine Stadt werden soll. Das Quadrat ist dein Bauland.</p><button id="paperdone" class="go">Fertig</button></div>
+</section>
+
+<div id="hud">
+  <header>
+    <button id="plate" class="sign" aria-expanded="false" aria-controls="people"><b id="pname"></b><span id="ppop"></span></button>
+    <div class="bar" id="topbar"></div>
+  </header>
+  <div id="people" class="panel" hidden></div>
+  <figure id="mini"><button id="miniopen" aria-label="Skizze groß ansehen"><canvas id="minic"></canvas></button><button id="lay" aria-pressed="false">Auf den Boden legen</button></figure>
+  <aside id="inspect" class="panel" hidden></aside>
+  <div id="sky" class="panel" hidden></div>
+  <div id="goal" class="panel" hidden></div>
+  <div id="feed" aria-live="polite"></div>
+  <div id="toast" role="status"></div>
+  <footer>
+    <div id="purse" class="panel"><span>Kasse</span><b id="cash"></b><span>Verdient</span><b id="earned"></b><small id="rate"></small><button id="finish">Runde beenden</button></div>
+    <div id="tray" class="panel"><div id="tabs"></div><div id="items"></div></div>
+  </footer>
+</div>
+<div id="walkui"><button id="unwalk" class="go">Zurück zum Bauen</button><p id="walkhint"></p><div id="stick"><i></i></div></div>
+<div id="dialog" hidden><div class="panel" role="dialog" aria-modal="true"></div></div>
+<noscript>Für das Spiel muss JavaScript eingeschaltet sein.</noscript>
+<script src="lib/three.min.js"></script>
+<script src="js/geo.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/world.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/sketch.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

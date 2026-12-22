@@ -1,1 +1,28 @@
-# RS1
+# Neustadt
+
+Ein 3D-Städtebauspiel für den Browser.
+
+**Starten:** `index.html` doppelklicken. Es muss nichts installiert werden, und das Spiel läuft auch ohne Internet.
+
+## So läuft eine Runde
+
+1. Name, Landschaft und Ziel wählen.
+2. Auf dem Blatt Papier aufzeichnen und aufschreiben, wie die Stadt werden soll (Finger, Stift oder Maus), dann **Fertig**.
+3. Bauen. Die Skizze hängt klein oben rechts und lässt sich auf den Boden legen.
+4. Zuschauen, wie Leute einziehen. Kasse und verdientes Geld stehen unten links.
+5. **Runde beenden**, dann neue Runde starten oder aufhören.
+
+## Aufbau
+
+| Datei | Inhalt |
+| --- | --- |
+| `js/catalog.js` | alles, was man bauen kann: Preis, Aussehen, Nutzen |
+| `js/geo.js` | Formen-Baukasten und Material (Fensterlicht, Laub, Schnee) |
+| `js/world.js` | Spielstand, Gelände, Objekte, Speichern |
+| `js/sim.js` | Verkehr, Bewohner, Geld, Himmel und Wetter |
+| `js/sketch.js` | Blatt Papier |
+| `js/tools.js` | Kamera, Bauwerkzeuge, Rückgängig, Spaziergang |
+| `js/ui.js` | Oberfläche und Ablauf der Runde |
+| `js/demo.js` | Beispielstadt |
+
+Ein neues Teil kommt mit einer Zeile in `js/catalog.js` ins Spiel. `lib/three.min.js` ist three.js 0.159 (MIT).
