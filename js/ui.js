@@ -34,7 +34,7 @@ function toTitle() { saveNow(); setTool(null); select(null); demoCity(); S.tod =
 
 // ---------- Papier ----------
 let firstPaper = false;
-function openPaper(first) { firstPaper = first; landPaper(); sundo.length = 0; setPhase('paper'); pensDraw(); $('paperdone').textContent = first ? 'Fertig' : 'Zurück zur Stadt'; sheetRender(); }
+function openPaper(first) { firstPaper = first; landPaper(); sundo.length = 0; active.clear(); wipe = false; setPhase('paper'); pensDraw(); $('paperdone').textContent = first ? 'Fertig' : 'Zurück zur Stadt'; sheetRender(); }
 $('paperdone').onclick = () => { setPhase('play'); saveSoon(); if (firstPaper) { cat = 'boden'; setTool({ t: 'strasse' }); toast('Zieh zuerst eine Straße. Häuser kommen dann direkt daneben.'); } };
 $('miniopen').onclick = () => openPaper(false); $('lay').onclick = () => { if (!S.sketch.length) return openPaper(false); layOn = !layOn; layRender(); };
 
@@ -63,7 +63,7 @@ function picture(id) {
   const b = new THREE.Box3().setFromObject(grp), sp = b.getBoundingSphere(new THREE.Sphere()), c = pr.c; const v = new THREE.Vector3(.62, .5, 1).normalize().multiplyScalar(sp.radius / Math.sin(12.6 * Math.PI / 180) * .92); c.position.copy(sp.center).add(v); c.lookAt(sp.center); pr.s.add(grp);
   const keep = [U.uNight.value, U.uSnow.value, U.uSeason.value]; U.uNight.value = U.uSnow.value = 0; U.uSeason.value = 1; pr.r.render(pr.s, c);[U.uNight.value, U.uSnow.value, U.uSeason.value] = keep; pr.s.remove(grp); pics[id] = pr.r.domElement.toDataURL();
 }
-function picStep() { for (let n = 0; n < 2 && picQ.length; n++) { const id = picQ.shift(); if (!pics[id]) picture(id); const el = document.querySelector(`#items [data-t="${id}"] .pic`); if (el) el.style.backgroundImage = `url(${pics[id]})`; } }
+function picStep() { for (let n = 0; n < 2 && (picWant.size || picQ.length); n++) { const want = picWant.values().next().value, id = want || picQ.shift(); if (!pics[id]) picture(id); if (want) { picWant.delete(want); imgOf(want); } for (const el of document.querySelectorAll(`#items [data-t="${id}"] .pic, #pitems [data-t="${id}"] .pic`)) el.style.backgroundImage = `url(${pics[id]})`; } }
 function tabsDraw() { $('tabs').innerHTML = `<button data-m="view" class="tool">${I.hand}Ansehen</button><button data-m="erase" class="tool">${I.del}Abreißen</button>` + CATS.map(([k, n]) => `<button data-c="${k}">${n}</button>`).join('') + `<input id="search" type="text" placeholder="Suchen" aria-label="Im Katalog suchen" autocomplete="off">`; }
 function itemsDraw() {
   const q = query.toLowerCase(), list = ORDER.filter(id => q ? DEF[id].name.toLowerCase().includes(q) : DEF[id].cat === cat);
@@ -78,7 +78,7 @@ function uiTools() {
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m) return setTool(b.dataset.m === 'erase' ? { erase: 1 } : null); cat = b.dataset.c; query = ''; $('search').value = ''; itemsDraw(); };
 $('tabs').oninput = e => { query = e.target.value.trim(); itemsDraw(); };
 $('items').onclick = e => { const b = e.target.closest('button'); if (!b) return; audioOn(); setTool(tool?.t === b.dataset.t ? null : { t: b.dataset.t }); };
-for (const id of ['items', 'tabs', 'pens']) $(id).addEventListener('wheel', e => { if (!e.deltaX && $(id).scrollWidth > $(id).clientWidth) { $(id).scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+for (const id of ['items', 'tabs', 'ptabs', 'pitems', 'ptools']) $(id).addEventListener('wheel', e => { if (!e.deltaX && $(id).scrollWidth > $(id).clientWidth) { $(id).scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 
 // ---------- Eigenschaften ----------
 const colorField = (k, n, pal, v) => `<div class="f">${n}</div><div class="sw">${pal.map(c => `<button data-i="col" data-k="${k}" data-v="${c}" style="--c:${c}" class="${c === v ? 'on' : ''}" aria-label="${n} ${c}"></button>`).join('')}<input type="color" data-k="${k}" value="${v}" aria-label="${n} frei wählen"></div>`;
@@ -147,7 +147,7 @@ function resize() { renderer.setPixelRatio(quality); renderer.setSize(innerWidth
 addEventListener('resize', resize);
 const focusV = new THREE.Vector3();
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now; if (phase === 'paper') return;
+  requestAnimationFrame(frame); const raw = (now - last) / 1000, dt = Math.min(.05, raw); last = now; if (phase === 'paper') { picStep(); return; }
   slow = slow * .97 + raw * .03; if (slow > .034 && quality > .8 && now > 9000 && raw < .5) { quality = Math.max(.8, quality - .25); slow = .02; resize(); } // schwächere Geräte: etwas gröber zeichnen
   const run = !$('dialog').hidden ? 0 : speed, sd = dt * run; wall += dt; flush(); if (dirtyCh.size) flushGround(); if (scenery) sceneryChanged(); if (netDirty) buildNet();
   if (phase !== 'title') { let left = sd; while (left > 0) { economy(Math.min(.2, left)); left -= .2; } } else if ((tStat -= dt) <= 0) { calcStats(); tStat = 2; }
@@ -156,7 +156,7 @@ function frame(now) {
   if (phase === 'play') { uiT -= dt; if (uiT <= 0) { uiT = .5; hudDraw(); topDraw(); if (sel && $('ostat')) { const [s] = statusOf(sel); $('ostat').textContent = s; } if (!$('sky').hidden && cycle && document.activeElement?.id !== 'tod') { $('tod').value = S.tod; $('todo').textContent = `${Math.floor(S.tod)}:${String(Math.floor(S.tod % 1 * 60)).padStart(2, '0')} Uhr`; } } picStep(); }
   floatDraw(dt); renderer.render(scene, camera);
 }
-setInterval(() => phase !== 'title' && phase !== 'paper' && saveNow(), 10000);
+setInterval(() => phase !== 'title' && saveNow(), 10000);
 document.fonts?.load?.('700 40px Barlow').then(() => { for (const o of [...labels.keys()]) makeLabel(o); }).catch(() => { });
 const hot = window.claude?.hot; hot?.snapshot?.(() => phase === 'title' ? {} : { city: save() });
 function boot(d) { resize(); toTitle(); if (d && d.city) { load(d.city); resetView(); setPhase('play'); } requestAnimationFrame(frame); }

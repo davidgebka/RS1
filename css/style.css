@@ -40,16 +40,17 @@ fieldset{border:0;margin:0;padding:0;display:grid;gap:6px}
 #rounds{border-top:2px solid var(--soft);padding-top:10px;font-size:15px;display:grid;gap:4px}
 #rounds div{display:flex;justify-content:space-between;gap:10px}
 /* Papier */
-#paper{position:fixed;inset:0;flex-direction:column;gap:8px;padding:max(8px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));background:#a9713f repeating-linear-gradient(91deg,#0000 0 46px,#0000000d 46px 48px)}
+#paper{position:fixed;inset:0;flex-direction:column;gap:6px;padding:max(8px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));background:#a9713f repeating-linear-gradient(91deg,#0000 0 46px,#0000000d 46px 48px)}
 #sheet{flex:1;background:#fffef9;border-radius:2px;box-shadow:0 6px 22px #0006;min-height:0;position:relative}
 #draw{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 .pens{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
 .pens button{flex:none;background:#fff;display:flex;align-items:center;gap:8px;padding:0 13px}
 .pens button.on{background:var(--y)}
 .pens i{width:20px;height:8px;border-radius:5px;background:var(--c)}
-.pens hr{border:0;margin:0 3px;flex:none}
-.paperend{display:flex;align-items:center;gap:14px;justify-content:space-between;color:#fff}
-.paperend p{margin:0;text-wrap:pretty}
+.pens .pic{width:46px;height:36px;margin:0 -3px 0 -6px;background:center/contain no-repeat}
+#ptabs button.on{background:var(--ink);color:#fff}
+.pens{flex:none}.paperend .pens{flex:1}
+.paperend{display:flex;align-items:center;gap:14px;justify-content:space-between}
 #paperdone{min-width:170px;min-height:52px;font-size:20px;background:var(--y);color:var(--ink);flex:none}
 /* Spieloberfläche */
 #hud,#walkui{position:fixed;inset:0;pointer-events:none}
@@ -139,6 +140,6 @@ kbd{font:600 14px Barlow,sans-serif;background:var(--soft);border-radius:4px;pad
 #items{min-height:118px}#items button{width:112px;grid-template-rows:62px auto;font-size:13px}#items .pic{height:62px}#tabs input{margin-left:0}
 #feed,#toast{bottom:278px}#people{top:190px;max-height:calc(100vh - 460px)}#goal,#sky{top:190px}
 #inspect,#mini.none+#inspect{top:auto;bottom:6px;left:6px;right:6px;width:auto;max-height:46vh;z-index:4}
-.paperend p{font-size:14px;line-height:1.25}#paperdone{min-width:120px}}
+#paperdone{min-width:120px}}
 @media(max-height:560px) and (min-width:761px){#items{min-height:104px}#items button{grid-template-rows:52px auto}#items .pic{height:52px}#inspect{top:70px;bottom:12px;right:232px;z-index:4}#purse small{display:none}#feed,#toast{bottom:200px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

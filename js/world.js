@@ -257,6 +257,6 @@ function loadObjs(list) { for (const q of list) { if (!Array.isArray(q) || !Obje
 function load(d) {
   clearAll(); S.name = String(d.name || 'Neustadt').slice(0, 24); S.level = Object.hasOwn(LEVELS, d.level) ? d.level : 'frei'; S.land = String(d.land || 'wiese');
   dec(d.g, S.g, 5); dec(d.r, S.r, 2); S.spent = num(d.spent, 0, 1e12, 0); S.earned = num(d.earned, 0, 1e12, 0); S.sec = num(d.sec, 0, 1e9, 0); S.tod = num(d.tod, 0, 24, 10); S.season = num(d.season, 0, 3, 1) | 0; S.weather = ['klar', 'regen', 'schnee'].includes(d.weather) ? d.weather : 'klar'; S.goalSeen = !!d.goalSeen;
-  S.sketch = Array.isArray(d.sketch) ? d.sketch.filter(s => s && Array.isArray(s.p) && isCol(s.c)).slice(0, 3000).map(s => ({ c: s.c, w: num(s.w, .001, .1, .006), e: s.e ? 1 : 0, p: s.p.map(v => num(v, -5, 5, 0)) })) : [];
+  S.sketch = Array.isArray(d.sketch) ? d.sketch.filter(s => s && Array.isArray(s.p) && s.p.length > 1 && (isCol(s.c) || (Object.hasOwn(DEF, s.t) && !DEF[s.t].ground))).slice(0, 20000).map(s => { const p = s.p.map(v => num(v, -5, 5, 0)); return s.t ? { t: s.t, p: p.slice(0, 2) } : { c: s.c, w: num(s.w, .001, .1, .006), p }; }) : [];
   loadObjs(Array.isArray(d.objs) ? d.objs.slice(0, 12000) : []); groundAll();
 }

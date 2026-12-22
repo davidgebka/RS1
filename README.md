@@ -7,7 +7,7 @@ Ein 3D-Städtebauspiel für den Browser.
 ## So läuft eine Runde
 
 1. Name, Landschaft und Ziel wählen.
-2. Auf dem Blatt Papier aufzeichnen und aufschreiben, wie die Stadt werden soll (Finger, Stift oder Maus), dann **Fertig**.
+2. Auf dem Blatt Papier zeichnen, schreiben und alle Teile aus dem Katalog als Bildchen aufkleben (Finger, Stift oder Maus), dann **Fertig**.
 3. Bauen. Die Skizze hängt klein oben rechts und lässt sich auf den Boden legen.
 4. Zuschauen, wie Leute einziehen. Kasse und verdientes Geld stehen unten links.
 5. **Runde beenden**, dann neue Runde starten oder aufhören.

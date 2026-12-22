@@ -123,7 +123,7 @@ canvas.addEventListener('wheel', e => { e.preventDefault(); if (phase !== 'play'
 const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && document.activeElement.type !== 'range';
 addEventListener('keydown', e => {
   if (typing() || !$('dialog').hidden) { if (e.key === 'Escape') { if (!$('dialog').hidden) closeDialog(); else document.activeElement.blur(); } return; } const k = e.key.toLowerCase();
-  if (phase === 'paper') { if ((e.ctrlKey || e.metaKey) && k === 'z' && sundo.length) { e.preventDefault(); S.sketch = sundo.pop(); sheetRender(); } return; }
+  if (phase === 'paper') { if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); sketchUndo(); } return; }
   if (phase === 'walk') { if (k === 'escape') endWalk(); keys[k] = 1; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); return; } if (phase !== 'play') return;
   if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (k === 'y') { e.preventDefault(); redo(); } return; }
   if (k === 'escape') { if (tool) setTool(null); else select(null); closePops(); } else if (k === 'r') rotate(e.shiftKey ? -1 : 1); else if ((k === 'delete' || k === 'backspace') && sel) removeSel(); else if (k === 'm' && sel) moveSel(); else if (k === 'c' && sel) copySel(); else if (k === 'x') setTool(tool?.erase ? null : { erase: 1 }); else keys[k] = 1; if (k.startsWith('arrow')) e.preventDefault();
