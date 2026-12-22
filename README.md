@@ -8,15 +8,15 @@ Ein 3D-Städtebauspiel für den Browser.
 
 1. Name, Landschaft und Ziel wählen.
 2. Auf dem Blatt Papier zeichnen, schreiben und alle Teile aus dem Katalog als Bildchen aufkleben (Finger, Stift oder Maus), dann **Fertig**.
-3. Bauen. Die Skizze hängt klein oben rechts und lässt sich auf den Boden legen.
-4. Zuschauen, wie Leute einziehen. Kasse und verdientes Geld stehen unten links.
-5. **Runde beenden**, dann die Stadt verkaufen (der Erlös ist Startgeld für die nächste Runde), neu starten oder aufhören.
+3. Bauen, ganz ohne Kosten. Die Skizze hängt klein oben rechts und lässt sich auf den Boden legen.
+4. Zuschauen, wie Leute einziehen. Das verdiente Geld steht unten links.
+5. **Runde beenden**, dann die Stadt verkaufen (der Erlös kommt ins Sparschwein), neu starten oder aufhören.
 
 ## Aufbau
 
 | Datei | Inhalt |
 | --- | --- |
-| `js/catalog.js` | alles, was man bauen kann: Preis, Aussehen, Nutzen |
+| `js/catalog.js` | alles, was man bauen kann: Wert, Aussehen, Nutzen |
 | `js/geo.js` | Formen-Baukasten und Material (Fensterlicht, Laub, Schnee) |
 | `js/world.js` | Spielstand, Gelände, Objekte, Speichern |
 | `js/sim.js` | Verkehr, Bewohner, Geld, Himmel und Wetter |

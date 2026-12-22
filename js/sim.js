@@ -7,14 +7,14 @@ const stats = { pop: 0, cap: 0, jobs: 0, happy: 60, need: {}, low: 'laden', inco
 let onMoveIn = () => {};
 function connected(o) { const s = new Set(tilesOf(o).map(([i, j]) => idx(i, j))); for (const k of s) { const i = k % N, j = Math.floor(k / N); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (Math.abs(a) + Math.abs(b) <= 2 && inMap(i + a, j + b) && S.r[idx(i + a, j + b)]) return true; } return false; }
 function calcStats() {
-  let pop = 0, cap = 0, jobs = 0, homes = 0, extra = 0, upkeep = 0; const sup = { gruen: 0, laden: 0, bildung: 0, gesund: 0, sicher: 0, spass: 0 };
-  for (const o of S.objs) { const d = DEF[o.t]; if (d.pop) { cap += popOf(o); pop += o.n || 0; homes++; } if (d.jobs) jobs += jobsOf(o); if (d.need) for (const k in d.need) sup[k] += d.need[k]; if (d.income) extra += d.income; if (d.cat === 'stadt') upkeep += d.cost * .0012; }
+  let pop = 0, cap = 0, jobs = 0, homes = 0, extra = 0; const sup = { gruen: 0, laden: 0, bildung: 0, gesund: 0, sicher: 0, spass: 0 };
+  for (const o of S.objs) { const d = DEF[o.t]; if (d.pop) { cap += popOf(o); pop += o.n || 0; homes++; } if (d.jobs) jobs += jobsOf(o); if (d.need) for (const k in d.need) sup[k] += d.need[k]; if (d.income) extra += d.income; }
   for (let k = 0; k < N * N; k++) if (S.g[k] === 1) sup.gruen += 2;
   stats.pop = pop; stats.cap = cap; stats.jobs = jobs; stats.homes = homes;
   const dem = { gruen: 1.2, laden: .8, bildung: .35, gesund: .7, sicher: .6, spass: .6 }, w = { gruen: 18, laden: 20, bildung: 14, gesund: 14, sicher: 12, spass: 14, arbeit: 8 };
   const P = Math.max(12, pop); let sum = 0, tot = 0; stats.low = null; let lo = .9;
   for (const k in w) { const ease = k === 'gesund' || k === 'sicher' || k === 'bildung' ? Math.max(0, P - 40) : P, v = k === 'arbeit' ? Math.min(1, jobs / Math.max(1, P * .45)) : Math.min(1, sup[k] / Math.max(.01, ease * dem[k])); stats.need[k] = v; sum += v * w[k]; tot += w[k]; if (v < lo) { lo = v; stats.low = k; } }
-  stats.happy = Math.round(25 + 75 * sum / tot); stats.income = Math.max(0, Math.round(pop * 55 * (.6 + stats.happy / 200) + Math.min(jobs, pop * .5) * 45 + extra - upkeep));
+  stats.happy = Math.round(25 + 75 * sum / tot); stats.income = Math.round(pop * 55 * (.6 + stats.happy / 200) + Math.min(jobs, pop * .5) * 45 + extra);
 }
 let tStat = 0, tMove = 0;
 function economy(dt) {

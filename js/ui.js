@@ -1,6 +1,6 @@
 // Oberfläche, Ablauf der Runde, Spielschleife
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), nf = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
-const eur = v => v === Infinity ? 'unbegrenzt' : nf.format(v) + ' €';
+const eur = v => nf.format(v) + ' €';
 const ic = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const I = { pause: ic('<path d="M8 5v14M16 5v14"/>'), play: ic('<path d="M7 4l12 8-12 8z"/>'), fast: ic('<path d="M3 5l8 7-8 7zM13 5l8 7-8 7z"/>'), undo: ic('<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 8"/>'), redo: ic('<path d="M15 7l5 5-5 5M20 12H10a6 6 0 000 8"/>'), sky: ic('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'), walk: ic('<circle cx="13" cy="4" r="2"/><path d="M9 21l3-7-2-3 1-4 4 3 3 1M12 14l4 3 1 4M10 8l-4 3v3"/>'), menu: ic('<path d="M4 6h16M4 12h16M4 18h16"/>'), hand: ic('<path d="M5 3l6 17 2.5-7L21 10z"/>'), del: ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>') };
 let speed = 1, cycle = true, sound = true, cat = 'boden', query = '', uiT = 0;
@@ -17,10 +17,10 @@ let toastT; function toast(s, quick) { const t = $('toast'); t.textContent = s; 
 function setPhase(p) { phase = p; document.body.dataset.phase = p; ghost.visible = false; closePops(); border.visible = p === 'play'; if (p === 'play') { miniRender(); uiAll(); } if (p === 'walk') $('walkhint').textContent = 'Laufen mit W A S D, umsehen mit gedrückter Maus, rennen mit Umschalt'; }
 
 // ---------- Stadtverkauf ----------
-// Erlös einer verkauften Stadt, wartet auf die nächste Runde
+// Im Sparschwein sammelt sich der Erlös aller verkauften Städte
 let carry = Math.max(0, Number(store.get('rs1-startgeld')) || 0);
 function setCarry(v) { carry = Math.round(v); store.set('rs1-startgeld', carry); }
-// 50 % des Bauwerts wie beim Abreißen, bis zu 100 % bei voll bewohnter, zufriedener Stadt
+// 50 % des Bauwerts, bis zu 100 % bei voll bewohnter, zufriedener Stadt
 function salePrice() {
   let v = 0; for (const o of S.objs) v += costOf(o); for (let k = 0; k < N * N; k++) if (S.r[k]) v += (S.r[k] === 1 ? DEF.strasse : DEF.weg).cost * (S.g[k] === 5 ? 6 : 1);
   return Math.round(v * (.5 + .5 * stats.happy / 100 * (stats.cap ? Math.min(1, stats.pop / stats.cap) : 0)) / 100) * 100;
@@ -30,13 +30,13 @@ let land = 'fluss', level = 'dorf'; const LANDS = { wiese: 'Wiese', fluss: 'Flus
 function titleDraw() {
   $('lands').innerHTML = Object.entries(LANDS).map(([k, n]) => `<button type="button" data-k="${k}" class="${k === land ? 'on' : ''}" aria-pressed="${k === land}">${n}</button>`).join('');
   $('levels').innerHTML = Object.entries(LEVELS).map(([k, l]) => `<button type="button" data-k="${k}" class="${k === level ? 'on' : ''}" aria-pressed="${k === level}">${l.name}</button>`).join('');
-  const L = LEVELS[level]; $('levelinfo').textContent = L.goal ? `${nf.format(L.goal)} Einwohner anlocken, mit ${eur(L.money + carry)} Startgeld${carry ? ` (davon ${eur(carry)} aus dem Verkauf)` : ''}.` : 'Kein Ziel und so viel Geld, wie du willst.' + (carry ? ` Dein Verkaufsgeld (${eur(carry)}) bleibt für eine andere Runde liegen.` : '');
+  const L = LEVELS[level]; $('levelinfo').textContent = (L.goal ? `${nf.format(L.goal)} Einwohner anlocken.` : 'Einfach drauflosbauen.') + ' Bauen kostet nichts.' + (carry ? ` In deinem Sparschwein sind ${eur(carry)}.` : '');
   const s = store.get('rs1-stadt'); $('resume').hidden = !s; if (s) $('resume').textContent = `${s.name} weiterspielen`;
   $('rounds').innerHTML = (store.get('rs1-runden') || []).slice(0, 4).map(r => `<div><b>${esc(r.name)}</b><span>${nf.format(r.pop)} Einwohner, ${eur(r.earned)} verdient</span></div>`).join('');
 }
 $('lands').onclick = e => { const k = e.target.dataset.k; if (k) { land = k; titleDraw(); } }; $('levels').onclick = e => { const k = e.target.dataset.k; if (k) { level = k; titleDraw(); } };
 function resetView() { calcStats(); select(null); setTool(null); past = []; future = []; peds.length = cars.length = 0; talk = null; floats.length = 0; vans = 0; speed = 1; layOn = false; $('feed').innerHTML = ''; $('goal').hidden = true; Object.assign(goalV, { x: 0, z: 10, yaw: 0, pitch: .85, dist: 330 }); }
-$('new').onsubmit = e => { e.preventDefault(); audioOn(); const go = () => { clearAll(); Object.assign(S, { name: $('cname').value.trim() || 'Neustadt', level, land, spent: 0, earned: 0, bonus: LEVELS[level].goal ? carry : 0, aid: 0, sec: 0, tod: 9, season: 1, weather: 'klar', sketch: [], goalSeen: false }); landscape(land, Math.floor(Math.random() * 1e6)); groundAll(); resetView(); openPaper(true); saveNow(); if (S.bonus) setCarry(0); }; const s = store.get('rs1-stadt'); s ? ask(`${s.name} überschreiben?`, 'Es gibt schon eine gespeicherte Stadt. Eine neue Runde ersetzt sie.', 'Neue Runde starten', go) : go(); };
+$('new').onsubmit = e => { e.preventDefault(); audioOn(); const go = () => { clearAll(); Object.assign(S, { name: $('cname').value.trim() || 'Neustadt', level, land, earned: 0, sec: 0, tod: 9, season: 1, weather: 'klar', sketch: [], goalSeen: false }); landscape(land, Math.floor(Math.random() * 1e6)); groundAll(); resetView(); openPaper(true); saveNow(); }; const s = store.get('rs1-stadt'); s ? ask(`${s.name} überschreiben?`, 'Es gibt schon eine gespeicherte Stadt. Eine neue Runde ersetzt sie.', 'Neue Runde starten', go) : go(); };
 $('resume').onclick = () => { audioOn(); const s = store.get('rs1-stadt'); if (!s) return; load(s); resetView(); setPhase('play'); };
 $('demo').onclick = () => { audioOn(); const go = () => { resetView(); Object.assign(goalV, { x: -40, z: -20, yaw: .5, pitch: .62, dist: 190 }); setPhase('play'); saveSoon(); toast('Klick auf ein Haus, um es umzugestalten.'); }, s = store.get('rs1-stadt'); s ? ask(`${s.name} überschreiben?`, 'Wenn du die Beispielstadt weiterbaust, ersetzt sie deine gespeicherte Stadt.', 'Beispielstadt öffnen', go) : go(); };
 function toTitle(sold) { if (sold) { phase = 'title'; try { localStorage.removeItem('rs1-stadt'); } catch { } } saveNow(); setTool(null); select(null); demoCity(); S.tod = 16.6; peds.length = cars.length = 0; Object.assign(goalV, { x: -34, z: -6, yaw: .55, pitch: .5, dist: 205 }); Object.assign(view, goalV); speed = 1; titleDraw(); setPhase('title'); }
@@ -57,14 +57,10 @@ $('sky').oninput = e => { S.tod = +e.target.value; $('todo').textContent = `${Ma
 $('sky').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.s) S.season = +d.s; if (d.w) S.weather = d.w; if ('c' in d) cycle = !cycle; skyDraw(); saveSoon(); };
 let showPeople = false; $('plate').onclick = () => { showPeople = !showPeople; $('people').hidden = !showPeople; $('plate').setAttribute('aria-expanded', showPeople); uiT = 0; };
 function hudDraw() {
-  const L = LEVELS[S.level]; $('pname').textContent = S.name; $('ppop').textContent = `${nf.format(stats.pop)}${L.goal ? ' von ' + nf.format(L.goal) : ''} Einwohner`; const m = money(); $('cash').textContent = eur(m); $('cash').classList.toggle('neg', m < 0); $('earned').textContent = eur(S.earned); $('rate').textContent = `+${eur(stats.income * 6)} pro Minute`;
-  const poor = m < AID_BELOW, left = Math.ceil(S.aid - S.sec); $('aid').hidden = !poor; $('hud').classList.toggle('poor', poor); if (poor) { $('aid').disabled = left > 0; $('aid').textContent = left > 0 ? `Hilfe wieder in ${left} s` : `Hilfe: +${eur(AID)}`; }
+  const L = LEVELS[S.level]; $('pname').textContent = S.name; $('ppop').textContent = `${nf.format(stats.pop)}${L.goal ? ' von ' + nf.format(L.goal) : ''} Einwohner`; $('earned').textContent = eur(S.earned); $('rate').textContent = `+${eur(stats.income * 6)} pro Minute`;
   if (showPeople) $('people').innerHTML = `<div class="need"><b>${stats.pop ? stats.happy + ' % zufrieden' : 'Noch wohnt hier niemand'}</b><span>${nf.format(stats.pop)} von ${nf.format(stats.cap)} Plätzen bewohnt, ${nf.format(stats.jobs)} Arbeitsplätze</span></div>` + Object.entries(NEEDS).map(([k, n]) => `<div class="need"><span>${n}</span><div class="meter ${stats.need[k] < .5 ? 'low' : ''}"><i style="width:${Math.round((stats.need[k] || 0) * 100)}%"></i></div></div>`).join('') + (stats.low && stats.pop ? `<p>„${WISH[stats.low][0]}“</p>` : '');
   if (L.goal && !S.goalSeen && stats.pop >= L.goal) { S.goalSeen = true; saveSoon(); $('goal').hidden = false; $('goal').innerHTML = `<b>Ziel geschafft: ${nf.format(L.goal)} Einwohner!</b><button class="go" data-g="end">Runde beenden</button><button data-g="on">Weiterbauen</button>`; [523, 659, 784].forEach((f, i) => setTimeout(() => snd(f, .16), i * 150)); }
 }
-// Hilfe bei leerer Kasse, damit niemand festsitzt: höchstens alle zwei Spielminuten
-const AID = 150000, AID_BELOW = 25000;
-$('aid').onclick = () => { if (money() >= AID_BELOW || S.sec < S.aid) return; S.bonus += AID; S.aid = S.sec + 120; snd(660, .15); toast('Neues Geld ist da. Ein Wohnblock an der Straße bringt am meisten.'); hudDraw(); saveSoon(); };
 $('goal').onclick = e => { const g = e.target.dataset.g; if (!g) return; $('goal').hidden = true; if (g === 'end') finish(); };
 
 // ---------- Katalog ----------
@@ -80,7 +76,7 @@ function picStep() { for (let n = 0; n < 2 && (picWant.size || picQ.length); n++
 function tabsDraw() { $('tabs').innerHTML = `<button data-m="view" class="tool">${I.hand}Ansehen</button><button data-m="erase" class="tool">${I.del}Abreißen</button>` + CATS.map(([k, n]) => `<button data-c="${k}">${n}</button>`).join('') + `<input id="search" type="text" placeholder="Suchen" aria-label="Im Katalog suchen" autocomplete="off">`; }
 function itemsDraw() {
   const q = query.toLowerCase(), list = ORDER.filter(id => q ? DEF[id].name.toLowerCase().includes(q) : DEF[id].cat === cat);
-  $('items').innerHTML = (list.map(id => { const d = DEF[id]; return `<button data-t="${id}"><span class="pic" style="${d.ground ? 'background:' + GP[id] : pics[id] ? `background-image:url(${pics[id]})` : ''}"></span><span>${d.name}<small>${eur(d.cost)}${d.ground ? ' je Feld' : ''}${d.pop ? `, ${d.pop} Bew.` : ''}</small></span></button>`; }).join('')) || '<p>Dazu gibt es nichts im Katalog.</p>';
+  $('items').innerHTML = (list.map(id => { const d = DEF[id]; return `<button data-t="${id}"><span class="pic" style="${d.ground ? 'background:' + GP[id] : pics[id] ? `background-image:url(${pics[id]})` : ''}"></span><span>${d.name}${d.pop ? `<small>Platz für ${d.pop}</small>` : d.jobs ? `<small>${d.jobs === 1 ? '1 Arbeitsplatz' : d.jobs + ' Arbeitsplätze'}</small>` : ''}</span></button>`; }).join('')) || '<p>Dazu gibt es nichts im Katalog.</p>';
   picQ = list.filter(id => !DEF[id].ground && !pics[id]); $('items').scrollLeft = 0; uiTools();
 }
 function uiTools() {
@@ -107,8 +103,8 @@ function uiInspect() {
 }
 let editKey = '', editAt = 0;
 function edit(k, v) { // zusammenhängende Änderungen (Schieberegler) werden ein Schritt beim Rückgängigmachen
-  const o = sel; if (!o) return false; const id = o.id + k, now = performance.now(), old = costOf(o), before = structuredClone(o.p), fresh = id !== editKey || now - editAt > 1200; if (fresh) beginEdit(); o.p = cleanP(o.t, { ...o.p, [k]: v }); if (k === 'txt') o.p.txt = String(v).slice(0, 24); if (k === 'x') o.p.x = v;
-  if (!pay(costOf(o) - old)) { o.p = before; pending = null; uiInspect(); return false; } editKey = id; editAt = now; if (o.n) o.n = Math.min(o.n, popOf(o)); refresh(o); changed(); drawSel(); const [s, w] = statusOf(o); if ($('ostat')) { $('ostat').textContent = s; $('ostat').className = w ? 'warn' : ''; } return true;
+  const o = sel; if (!o) return false; const id = o.id + k, now = performance.now(), fresh = id !== editKey || now - editAt > 1200; if (fresh) beginEdit(); o.p = cleanP(o.t, { ...o.p, [k]: v }); if (k === 'txt') o.p.txt = String(v).slice(0, 24); if (k === 'x') o.p.x = v;
+  editKey = id; editAt = now; if (o.n) o.n = Math.min(o.n, popOf(o)); refresh(o); changed(); drawSel(); const [s, w] = statusOf(o); if ($('ostat')) { $('ostat').textContent = s; $('ostat').className = w ? 'warn' : ''; } return true;
 }
 $('inspect').addEventListener('input', e => { const t = e.target, k = t.dataset.k; if (!k) return; if (!sel) { if (tool?.p) { tool.p.c = t.value; tool.keep = 1; ghostKey = ''; } return; } if (t.type === 'range') { t.parentNode.querySelector('output').textContent = t.value.replace('.', ',') + t.dataset.u; edit(k, k === 's' ? t.value / 100 : +t.value); } else edit(k, t.value); });
 $('inspect').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const { i, k, v } = b.dataset; if (i === 'close') { setTool(null); select(null); } if (i === 'rot') rotate(); if (i === 'move') moveSel(); if (i === 'copy') copySel(); if (i === 'del') removeSel(); if (i === 'brush') { brush = +v; uiTools(); }
@@ -142,10 +138,10 @@ function menu() {
 }
 $('finish').onclick = () => finish();
 function finish() {
-  calcStats(); setTool(null); select(null); const L = LEVELS[S.level], price = salePrice(), cash = Math.max(0, Math.round(Math.min(money(), S.earned + S.bonus))), blds = S.objs.filter(o => DEF[o.t].lot).length, stars = [[L.goal ? stats.pop >= L.goal : stats.pop >= 100, L.goal ? `${nf.format(L.goal)} Einwohner erreicht` : 'Mindestens 100 Einwohner'], [stats.pop > 0 && stats.happy >= 75, 'Mindestens 75 % zufrieden'], [S.earned >= 100000, 'Mindestens 100.000 € verdient']];
+  calcStats(); setTool(null); select(null); const L = LEVELS[S.level], price = salePrice(), cash = Math.round(S.earned), blds = S.objs.filter(o => DEF[o.t].lot).length, stars = [[L.goal ? stats.pop >= L.goal : stats.pop >= 100, L.goal ? `${nf.format(L.goal)} Einwohner erreicht` : 'Mindestens 100 Einwohner'], [stats.pop > 0 && stats.happy >= 75, 'Mindestens 75 % zufrieden'], [S.earned >= 100000, 'Mindestens 100.000 € verdient']];
   const star = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.4-6 3.4 1.3-6.7-5-4.6 6.8-.8z"/></svg>';
-  dialog(`<div class="sign"><b>${esc(S.name)}</b><span>${stars.filter(s => s[0]).length} von 3 Sternen</span></div><dl><dt>Einwohner</dt><dd>${nf.format(stats.pop)}</dd><dt>Geld verdient</dt><dd>${eur(S.earned)}</dd><dt>Zufriedenheit</dt><dd>${stats.pop ? stats.happy + ' %' : 'niemand da'}</dd><dt>Gebäude</dt><dd>${nf.format(blds)}</dd><dt>Bäume, Bänke und Kleinigkeiten</dt><dd>${nf.format(S.objs.filter(o => !DEF[o.t].lot && !o.free).length)}</dd>${L.goal ? `<dt>Wert deiner Stadt</dt><dd>${eur(price)}</dd>` : ''}</dl><div class="stars">${stars.map(([g, t]) => `<span class="${g ? 'got' : ''}">${star}${t}${g ? '' : ' (nicht geschafft)'}</span>`).join('')}</div>${L.goal ? `<p>Beim Verkauf nimmst du ${eur(price + cash)} mit in die nächste Runde: den Wert deiner Stadt und das verdiente Geld, das noch in der Kasse liegt. Viele zufriedene Bewohner machen die Stadt wertvoller.</p><button class="go" data-d="sell">Stadt verkaufen</button>` : ''}<div class="row"><button class="${L.goal ? '' : 'go'}" data-d="new">Neue Runde</button><button data-d="on">Weiter zuschauen</button><button data-d="quit">Aufhören</button></div>`, d => {
-    closeDialog(); if (d !== 'new' && d !== 'quit' && d !== 'sell') return; if (d === 'sell') return ask(`${S.name} verkaufen?`, `Du bekommst ${eur(price + cash)} für die nächste Runde. Die Stadt gehört dir danach nicht mehr.`, 'Verkaufen', () => { note(); setCarry(carry + price + cash); toTitle(true); [523, 659, 784].forEach((f, i) => setTimeout(() => snd(f, .16), i * 150)); }); note(); toTitle(); if (d === 'new') $('cname').select();
+  dialog(`<div class="sign"><b>${esc(S.name)}</b><span>${stars.filter(s => s[0]).length} von 3 Sternen</span></div><dl><dt>Einwohner</dt><dd>${nf.format(stats.pop)}</dd><dt>Geld verdient</dt><dd>${eur(S.earned)}</dd><dt>Zufriedenheit</dt><dd>${stats.pop ? stats.happy + ' %' : 'niemand da'}</dd><dt>Gebäude</dt><dd>${nf.format(blds)}</dd><dt>Bäume, Bänke und Kleinigkeiten</dt><dd>${nf.format(S.objs.filter(o => !DEF[o.t].lot && !o.free).length)}</dd><dt>Wert deiner Stadt</dt><dd>${eur(price)}</dd></dl><div class="stars">${stars.map(([g, t]) => `<span class="${g ? 'got' : ''}">${star}${t}${g ? '' : ' (nicht geschafft)'}</span>`).join('')}</div><p>Beim Verkauf kommen ${eur(price + cash)} in dein Sparschwein: der Wert deiner Stadt und das verdiente Geld. Viele zufriedene Bewohner machen die Stadt wertvoller.</p><button class="go" data-d="sell">Stadt verkaufen</button><div class="row"><button data-d="new">Neue Runde</button><button data-d="on">Weiter zuschauen</button><button data-d="quit">Aufhören</button></div>`, d => {
+    closeDialog(); if (d !== 'new' && d !== 'quit' && d !== 'sell') return; if (d === 'sell') return ask(`${S.name} verkaufen?`, `${eur(price + cash)} kommen in dein Sparschwein. Die Stadt gehört dir danach nicht mehr.`, 'Verkaufen', () => { note(); setCarry(carry + price + cash); toTitle(true); [523, 659, 784].forEach((f, i) => setTimeout(() => snd(f, .16), i * 150)); }); note(); toTitle(); if (d === 'new') $('cname').select();
   });
   function note() { const r = store.get('rs1-runden') || []; r.unshift({ name: S.name, pop: stats.pop, earned: Math.round(S.earned), happy: stats.happy }); store.set('rs1-runden', r.slice(0, 20)); }
 }

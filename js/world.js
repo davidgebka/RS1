@@ -2,16 +2,15 @@
 const N = 64, HALF = N * T / 2;
 const DX = [0, 1, 0, -1], DZ = [-1, 0, 1, 0]; // Norden, Osten, Süden, Westen
 const LEVELS = {
-  dorf: { name: 'Dorf', money: 900000, goal: 150 },
-  stadt: { name: 'Kleinstadt', money: 1500000, goal: 600 },
-  gross: { name: 'Großstadt', money: 2500000, goal: 2000 },
-  frei: { name: 'Frei bauen', money: Infinity, goal: 0 }
+  dorf: { name: 'Dorf', goal: 150 },
+  stadt: { name: 'Kleinstadt', goal: 600 },
+  gross: { name: 'Großstadt', goal: 2000 },
+  frei: { name: 'Ohne Ziel', goal: 0 }
 };
-const S = { name: 'Neustadt', level: 'dorf', land: 'fluss', g: new Uint8Array(N * N), r: new Uint8Array(N * N), objs: [], spent: 0, earned: 0, bonus: 0, aid: 0, sec: 0, tod: 10, season: 1, weather: 'klar', sketch: [], goalSeen: false };
+const S = { name: 'Neustadt', level: 'dorf', land: 'fluss', g: new Uint8Array(N * N), r: new Uint8Array(N * N), objs: [], earned: 0, sec: 0, tod: 10, season: 1, weather: 'klar', sketch: [], goalSeen: false };
 let nextId = 1;
 const idx = (i, j) => j * N + i, inMap = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
 const toTile = v => Math.floor((v + HALF) / T), toPos = i => (i + .5) * T - HALF;
-const money = () => LEVELS[S.level].money + S.bonus + S.earned - S.spent;
 const roadAt = (i, j) => inMap(i, j) && S.r[idx(i, j)] === 1;
 const walkAt = (i, j) => inMap(i, j) && (S.r[idx(i, j)] > 0 || S.g[idx(i, j)] === 4) && !occ[idx(i, j)];
 const isWater = (i, j) => inMap(i, j) && S.g[idx(i, j)] === 5;
@@ -109,7 +108,8 @@ function makeLabel(o) {
   add(L.z, 0); if (L.both) add(-L.z, Math.PI);
   g.position.set(o.x, groundY(o.x, o.z), o.z); g.rotation.y = o.a; g.scale.setScalar(o.p.s || 1); scene.add(g); labels.set(o, g);
 }
-// ---------- Kosten und Hinzufügen/Entfernen ----------
+// ---------- Wert und Hinzufügen/Entfernen ----------
+// Bauen ist umsonst. Der Wert zählt nur beim Verkauf der ganzen Stadt.
 function costOf(o) {
   const d = DEF[o.t]; if (o.free) return 0; if (!d.gen) return Math.round(d.cost * (o.p.s || 1));
   const p = full(o), q = d.p; return Math.round(d.cost * (.3 + .7 * (p.w * p.d * p.f) / (q.w * q.d * q.f)) / 100 + Math.max(0, p.x.length - q.x.length) * 12) * 100;
@@ -244,7 +244,7 @@ function clearAll() { for (const o of S.objs.slice()) removeObj(o); S.objs = [];
 const enc = a => { let s = ''; for (let i = 0; i < a.length;) { let n = 1; while (n < 99 && a[i + n] === a[i]) n++; s += 'abcdefg'[a[i]] + (n > 1 ? n : ''); i += n; } return s; };
 const dec = (s, out, max) => { let p = 0; for (const m of String(s).matchAll(/([a-g])(\d*)/g)) { const v = Math.min(max, m[1].charCodeAt(0) - 97); for (let n = +m[2] || 1; n-- && p < out.length;) out[p++] = v; } };
 const packObj = o => [o.id, o.t, Math.round(o.x * 100) / 100, Math.round(o.z * 100) / 100, Math.round(o.a * 1000) / 1000, o.p, o.n || 0, o.free || 0];
-function save() { return { v: 1, name: S.name, level: S.level, land: S.land, g: enc(S.g), r: enc(S.r), objs: S.objs.map(packObj), spent: S.spent, earned: S.earned, bonus: S.bonus, aid: S.aid, sec: Math.round(S.sec), tod: S.tod, season: S.season, weather: S.weather, sketch: S.sketch, goalSeen: S.goalSeen }; }
+function save() { return { v: 1, name: S.name, level: S.level, land: S.land, g: enc(S.g), r: enc(S.r), objs: S.objs.map(packObj), earned: S.earned, sec: Math.round(S.sec), tod: S.tod, season: S.season, weather: S.weather, sketch: S.sketch, goalSeen: S.goalSeen }; }
 const isCol = c => /^#[0-9a-f]{6}$/i.test(c), num = (v, a, b, d) => Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d;
 // nimmt nur bekannte Werte an, damit auch fremde Stadt-Codes nichts kaputt machen
 function cleanP(t, p) {
@@ -256,7 +256,7 @@ function cleanP(t, p) {
 function loadObjs(list) { for (const q of list) { if (!Array.isArray(q) || !Object.hasOwn(DEF, q[1]) || DEF[q[1]].ground) continue; const o = { id: num(q[0], 1, 1e9, 0) | 0, t: q[1], x: num(q[2], -HALF, HALF, 0), z: num(q[3], -HALF, HALF, 0), a: num(q[4], -100, 100, 0), p: cleanP(q[1], q[5]) }; if (q[7]) o.free = 1; if (DEF[o.t].lot) { snapLot(o); if (blocked(o)) continue; } if (byId.has(o.id)) o.id = 0; o.n = DEF[o.t].pop ? num(q[6], 0, popOf(o), 0) : 0; addObj(o); } }
 function load(d) {
   clearAll(); S.name = String(d.name || 'Neustadt').slice(0, 24); S.level = Object.hasOwn(LEVELS, d.level) ? d.level : 'frei'; S.land = String(d.land || 'wiese');
-  dec(d.g, S.g, 5); dec(d.r, S.r, 2); S.spent = num(d.spent, 0, 1e12, 0); S.earned = num(d.earned, 0, 1e12, 0); S.bonus = num(d.bonus, 0, 1e12, 0); S.aid = num(d.aid, 0, 1e9, 0); S.sec = num(d.sec, 0, 1e9, 0); S.tod = num(d.tod, 0, 24, 10); S.season = num(d.season, 0, 3, 1) | 0; S.weather = ['klar', 'regen', 'schnee'].includes(d.weather) ? d.weather : 'klar'; S.goalSeen = !!d.goalSeen;
+  dec(d.g, S.g, 5); dec(d.r, S.r, 2); S.earned = num(d.earned, 0, 1e12, 0); S.sec = num(d.sec, 0, 1e9, 0); S.tod = num(d.tod, 0, 24, 10); S.season = num(d.season, 0, 3, 1) | 0; S.weather = ['klar', 'regen', 'schnee'].includes(d.weather) ? d.weather : 'klar'; S.goalSeen = !!d.goalSeen;
   S.sketch = Array.isArray(d.sketch) ? d.sketch.filter(s => s && Array.isArray(s.p) && s.p.length > 1 && (isCol(s.c) || (Object.hasOwn(DEF, s.t) && !DEF[s.t].ground))).slice(0, 20000).map(s => { const p = s.p.map(v => num(v, -5, 5, 0)); return s.t ? { t: s.t, p: p.slice(0, 2) } : { c: s.c, w: num(s.w, .001, .1, .006), p }; }) : [];
   loadObjs(Array.isArray(d.objs) ? d.objs.slice(0, 12000) : []); groundAll();
 }

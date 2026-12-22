@@ -10,7 +10,7 @@ function objAt(cx, cy) { setRay(cx, cy); const h = ray.intersectObjects(objGroup
 
 // ---------- Rückgängig ----------
 let past = [], future = [];
-const snap = () => ({ g: S.g.slice(), r: S.r.slice(), spent: S.spent, o: new Map(S.objs.map(o => { const a = packObj(o), n = a[6]; a[6] = 0; return [o.id, { j: JSON.stringify(a), n }]; })) });
+const snap = () => ({ g: S.g.slice(), r: S.r.slice(), o: new Map(S.objs.map(o => { const a = packObj(o), n = a[6]; a[6] = 0; return [o.id, { j: JSON.stringify(a), n }]; })) });
 let pending = null;
 const beginEdit = () => { pending = snap(); };
 function changed() { if (pending) { past.push(pending); if (past.length > 60) past.shift(); future = []; pending = null; } tStat = 0; uiDirty(); saveSoon(); }
@@ -18,11 +18,10 @@ function restore(s) {
   const now = snap(); for (const o of S.objs.slice()) { const q = s.o.get(o.id); if (!q || q.j !== now.o.get(o.id).j) removeObj(o); }
   for (let k = 0; k < N * N; k++) if (S.g[k] !== s.g[k] || S.r[k] !== s.r[k]) { S.g[k] = s.g[k]; S.r[k] = s.r[k]; groundChanged(k % N, Math.floor(k / N)); }
   for (const [id, q] of s.o) if (!byId.has(id)) { const a = JSON.parse(q.j); addObj({ id: a[0], t: a[1], x: a[2], z: a[3], a: a[4], p: a[5], n: now.o.get(id)?.n ?? q.n, ...(a[7] ? { free: 1 } : {}) }); }
-  S.spent = s.spent; for (const l of [...labels.keys()]) makeLabel(l); select(null); tStat = 0; uiDirty(); saveSoon();
+  for (const l of [...labels.keys()]) makeLabel(l); select(null); tStat = 0; uiDirty(); saveSoon();
 }
 function undo() { if (past.length) { future.push(snap()); restore(past.pop()); snd(260); } }
 function redo() { if (future.length) { past.push(snap()); restore(future.pop()); snd(330); } }
-function pay(c) { if (c > 0 && money() < c) { toast('Dafür reicht das Geld noch nicht (' + eur(c) + ').'); snd(120, .15); return false; } S.spent += c; return true; }
 
 // ---------- Vorschau ----------
 const ghost = new THREE.Group(); scene.add(ghost); let ghostMesh = null, ghostKey = '';
@@ -47,10 +46,9 @@ function showCells(list, bad) { cells.count = Math.min(300, list.length); cells.
 function drawSel() { selBox.visible = !!sel; if (!sel) return; const b = geoOf(sel).boundingBox, w = b.max.x - b.min.x + .4, h = b.max.y - b.min.y + .4, d = b.max.z - b.min.z + .4; selBox.geometry.dispose(); selBox.geometry = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d).translate((b.max.x + b.min.x) / 2, (b.max.y + b.min.y) / 2, (b.max.z + b.min.z) / 2)); selBox.position.set(sel.x, groundY(sel.x, sel.z), sel.z); selBox.rotation.y = sel.a; selBox.scale.setScalar(sel.p.s || 1); }
 
 // ---------- Bauen ----------
-const groundCost = (id, i, j) => { const d = DEF[id], k = idx(i, j), [w, v] = d.ground; return S[w][k] === v ? 0 : d.cost * (w === 'r' && S.g[k] === 5 ? 6 : 1); };
 function canGround(id, i, j) { return inMap(i, j) && !occ[idx(i, j)] && !(id === 'wasser' && S.r[idx(i, j)]); }
 function setGround(id, i, j) {
-  const [w, v] = DEF[id].ground, k = idx(i, j); if (!canGround(id, i, j) || S[w][k] === v) return false; const c = groundCost(id, i, j); if (!pay(c)) return null; S[w][k] = v; groundChanged(i, j);
+  const [w, v] = DEF[id].ground, k = idx(i, j); if (!canGround(id, i, j) || S[w][k] === v) return false; S[w][k] = v; groundChanged(i, j);
   if (w === 'r' || v >= 2) for (const o of S.objs.slice()) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j && (v === 5 && w === 'g' ? !DEF[o.t].water : w === 'g' ? DEF[o.t].water || o.free : DEF[o.t].cat === 'natur' && (Math.abs(o.x - toPos(i)) < 2.6 || Math.abs(o.z - toPos(j)) < 2.6 || o.free))) removeObj(o); // Pflanzen im Weg verschwinden
   for (const o of S.objs) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j) refresh(o); return true;
 }
@@ -58,9 +56,9 @@ function lineCells(a, b) { const out = [], hor = Math.abs(b[0] - a[0]) >= Math.a
 function place() {
   if (!gh) return false; const why = blocked(gh); if (why) { toast(why); snd(120, .15); return false; }
   if (tool.move) { const o = tool.move; beginEdit(); removeObj(o); const q = { ...o, x: gh.x, z: gh.z, a: gh.a }; delete q._k; addObj(q, true); changed(); setTool(null); select(q); snd(300); return true; }
-  const o = { t: tool.t, x: gh.x, z: gh.z, a: gh.a, p: structuredClone(tool.p) }; if (!pay(costOf(o))) return false; addObj(o, true); snd(DEF[o.t].lot ? 200 : 420); if (!tool.keep) tool.p = freshP(tool.t); ghostKey = ''; return o;
+  const o = { t: tool.t, x: gh.x, z: gh.z, a: gh.a, p: structuredClone(tool.p) }; addObj(o, true); snd(DEF[o.t].lot ? 200 : 420); if (!tool.keep) tool.p = freshP(tool.t); ghostKey = ''; return o;
 }
-function demolish(o) { const back = Math.round(costOf(o) * .5); S.spent -= back; if (sel === o) select(null); removeObj(o); snd(150, .12); }
+function demolish(o) { if (sel === o) select(null); removeObj(o); snd(150, .12); }
 const freshP = t => randomP(t);
 function setTool(t) { tool = t; ghostKey = ''; if (t && t.t && !t.p) t.p = freshP(t.t); if (t) select(null); showGhost(null); showCells([]); canvas.style.cursor = t ? 'crosshair' : 'grab'; uiTools(); }
 function select(o) { sel = o; drawSel(); uiInspect(); }
@@ -72,11 +70,11 @@ function toolDown(e) {
   else if (d.ground) { act.a = [toTile(p.x), toTile(p.z)]; if (d.line) { act.cells = [act.a]; previewLine(); } else brushAt(p); }
   else { showGhost(p); act.last = p; }
 }
-function previewLine() { const ok = act.cells.filter(([i, j]) => canGround(tool.t, i, j)); const c = ok.reduce((s, [i, j]) => s + groundCost(tool.t, i, j), 0); showCells(ok, c > money()); toast(`${ok.length} Felder, ${eur(c)}`, 1); }
-function brushAt(p) { const b = brush - 1, i = toTile(p.x), j = toTile(p.z); for (let a = -b; a <= b; a++) for (let q = -b; q <= b; q++) if (a * a + q * q <= b * b + 1 || !b) { if (!b && (a || q)) continue; const r = setGround(tool.t, i + a, j + q); if (r === null) return; if (r) act.n++; } }
+function previewLine() { const ok = act.cells.filter(([i, j]) => canGround(tool.t, i, j)); showCells(ok); }
+function brushAt(p) { const b = brush - 1, i = toTile(p.x), j = toTile(p.z); for (let a = -b; a <= b; a++) for (let q = -b; q <= b; q++) if (a * a + q * q <= b * b + 1 || !b) { if (!b && (a || q)) continue; if (setGround(tool.t, i + a, j + q)) act.n++; } }
 function eraseAt(e, p) {
   if (act.mode === 'o') { const o = objAt(e.clientX, e.clientY); if (o) { demolish(o); flush(); act.n++; } return; }
-  const i = toTile(p.x), j = toTile(p.z); if (!inMap(i, j) || occ[idx(i, j)]) return; const k = idx(i, j); if (S.r[k]) { S.spent -= Math.round((S.r[k] === 1 ? 600 : 150) * (S.g[k] === 5 ? 6 : 1) * .5); S.r[k] = 0; } else if (S.g[k] > 1) { S.g[k] = 0; } else return; for (const o of S.objs.slice()) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j) { if (blocked(o)) removeObj(o); else refresh(o); } groundChanged(i, j); snd(150, .1); act.n++;
+  const i = toTile(p.x), j = toTile(p.z); if (!inMap(i, j) || occ[idx(i, j)]) return; const k = idx(i, j); if (S.r[k]) { S.r[k] = 0; } else if (S.g[k] > 1) { S.g[k] = 0; } else return; for (const o of S.objs.slice()) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j) { if (blocked(o)) removeObj(o); else refresh(o); } groundChanged(i, j); snd(150, .1); act.n++;
 }
 function toolMove(e) {
   const p = groundPt(e.clientX, e.clientY); if (!p) return; const d = tool.t && DEF[tool.t];
@@ -91,7 +89,7 @@ function toolMove(e) {
 }
 function toolUp(e, cancel) {
   if (!act) return; const d = tool && tool.t && DEF[tool.t], a = act; act = null;
-  if (!cancel && d) { if (d.line && d.ground) { let ok = 0; for (const [i, j] of a.cells) { const r = setGround(tool.t, i, j); if (r === null) break; if (r) ok++; } if (ok) { a.n += ok; snd(240); } } else if (!d.ground && !a.n) { const mv = tool.move, p = groundPt(e.clientX, e.clientY); if (p) { showGhost(p); if (place() && !mv) a.n++; } } }
+  if (!cancel && d) { if (d.line && d.ground) { let ok = 0; for (const [i, j] of a.cells) { if (setGround(tool.t, i, j)) ok++; } if (ok) { a.n += ok; snd(240); } } else if (!d.ground && !a.n) { const mv = tool.move, p = groundPt(e.clientX, e.clientY); if (p) { showGhost(p); if (place() && !mv) a.n++; } } }
   showCells([]); if (a.n) changed(); else pending = null; if (a.touch) showGhost(null);
 }
 
