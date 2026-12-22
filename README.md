@@ -10,7 +10,7 @@ Ein 3D-Städtebauspiel für den Browser.
 2. Auf dem Blatt Papier zeichnen, schreiben und alle Teile aus dem Katalog als Bildchen aufkleben (Finger, Stift oder Maus), dann **Fertig**.
 3. Bauen. Die Skizze hängt klein oben rechts und lässt sich auf den Boden legen.
 4. Zuschauen, wie Leute einziehen. Kasse und verdientes Geld stehen unten links.
-5. **Runde beenden**, dann neue Runde starten oder aufhören.
+5. **Runde beenden**, dann die Stadt verkaufen (der Erlös ist Startgeld für die nächste Runde), neu starten oder aufhören.
 
 ## Aufbau
 

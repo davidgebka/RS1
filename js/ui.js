@@ -16,21 +16,30 @@ function snd(f, d = .08) { if (!sound || !ac || ac.state !== 'running') return; 
 let toastT; function toast(s, quick) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), quick ? 900 : 2800); }
 function setPhase(p) { phase = p; document.body.dataset.phase = p; ghost.visible = false; closePops(); border.visible = p === 'play'; if (p === 'play') { miniRender(); uiAll(); } if (p === 'walk') $('walkhint').textContent = 'Laufen mit W A S D, umsehen mit gedrückter Maus, rennen mit Umschalt'; }
 
+// ---------- Stadtverkauf ----------
+// Erlös einer verkauften Stadt, wartet auf die nächste Runde
+let carry = Math.max(0, Number(store.get('rs1-startgeld')) || 0);
+function setCarry(v) { carry = Math.round(v); store.set('rs1-startgeld', carry); }
+// 50 % des Bauwerts wie beim Abreißen, bis zu 100 % bei voll bewohnter, zufriedener Stadt
+function salePrice() {
+  let v = 0; for (const o of S.objs) v += costOf(o); for (let k = 0; k < N * N; k++) if (S.r[k]) v += (S.r[k] === 1 ? DEF.strasse : DEF.weg).cost * (S.g[k] === 5 ? 6 : 1);
+  return Math.round(v * (.5 + .5 * stats.happy / 100 * (stats.cap ? Math.min(1, stats.pop / stats.cap) : 0)) / 100) * 100;
+}
 // ---------- Titel ----------
 let land = 'fluss', level = 'dorf'; const LANDS = { wiese: 'Wiese', fluss: 'Fluss', see: 'Seen', insel: 'Insel' };
 function titleDraw() {
   $('lands').innerHTML = Object.entries(LANDS).map(([k, n]) => `<button type="button" data-k="${k}" class="${k === land ? 'on' : ''}" aria-pressed="${k === land}">${n}</button>`).join('');
   $('levels').innerHTML = Object.entries(LEVELS).map(([k, l]) => `<button type="button" data-k="${k}" class="${k === level ? 'on' : ''}" aria-pressed="${k === level}">${l.name}</button>`).join('');
-  const L = LEVELS[level]; $('levelinfo').textContent = L.goal ? `${nf.format(L.goal)} Einwohner anlocken, mit ${eur(L.money)} Startgeld.` : 'Kein Ziel und so viel Geld, wie du willst.';
+  const L = LEVELS[level]; $('levelinfo').textContent = L.goal ? `${nf.format(L.goal)} Einwohner anlocken, mit ${eur(L.money + carry)} Startgeld${carry ? ` (davon ${eur(carry)} aus dem Verkauf)` : ''}.` : 'Kein Ziel und so viel Geld, wie du willst.' + (carry ? ` Dein Verkaufsgeld (${eur(carry)}) bleibt für eine andere Runde liegen.` : '');
   const s = store.get('rs1-stadt'); $('resume').hidden = !s; if (s) $('resume').textContent = `${s.name} weiterspielen`;
   $('rounds').innerHTML = (store.get('rs1-runden') || []).slice(0, 4).map(r => `<div><b>${esc(r.name)}</b><span>${nf.format(r.pop)} Einwohner, ${eur(r.earned)} verdient</span></div>`).join('');
 }
 $('lands').onclick = e => { const k = e.target.dataset.k; if (k) { land = k; titleDraw(); } }; $('levels').onclick = e => { const k = e.target.dataset.k; if (k) { level = k; titleDraw(); } };
 function resetView() { calcStats(); select(null); setTool(null); past = []; future = []; peds.length = cars.length = 0; talk = null; floats.length = 0; vans = 0; speed = 1; layOn = false; $('feed').innerHTML = ''; $('goal').hidden = true; Object.assign(goalV, { x: 0, z: 10, yaw: 0, pitch: .85, dist: 330 }); }
-$('new').onsubmit = e => { e.preventDefault(); audioOn(); const go = () => { clearAll(); Object.assign(S, { name: $('cname').value.trim() || 'Neustadt', level, land, spent: 0, earned: 0, sec: 0, tod: 9, season: 1, weather: 'klar', sketch: [], goalSeen: false }); landscape(land, Math.floor(Math.random() * 1e6)); groundAll(); resetView(); openPaper(true); }; const s = store.get('rs1-stadt'); s ? ask(`${s.name} überschreiben?`, 'Es gibt schon eine gespeicherte Stadt. Eine neue Runde ersetzt sie.', 'Neue Runde starten', go) : go(); };
+$('new').onsubmit = e => { e.preventDefault(); audioOn(); const go = () => { clearAll(); Object.assign(S, { name: $('cname').value.trim() || 'Neustadt', level, land, spent: 0, earned: 0, bonus: LEVELS[level].goal ? carry : 0, sec: 0, tod: 9, season: 1, weather: 'klar', sketch: [], goalSeen: false }); landscape(land, Math.floor(Math.random() * 1e6)); groundAll(); resetView(); openPaper(true); saveNow(); if (S.bonus) setCarry(0); }; const s = store.get('rs1-stadt'); s ? ask(`${s.name} überschreiben?`, 'Es gibt schon eine gespeicherte Stadt. Eine neue Runde ersetzt sie.', 'Neue Runde starten', go) : go(); };
 $('resume').onclick = () => { audioOn(); const s = store.get('rs1-stadt'); if (!s) return; load(s); resetView(); setPhase('play'); };
 $('demo').onclick = () => { audioOn(); const go = () => { resetView(); Object.assign(goalV, { x: -40, z: -20, yaw: .5, pitch: .62, dist: 190 }); setPhase('play'); saveSoon(); toast('Klick auf ein Haus, um es umzugestalten.'); }, s = store.get('rs1-stadt'); s ? ask(`${s.name} überschreiben?`, 'Wenn du die Beispielstadt weiterbaust, ersetzt sie deine gespeicherte Stadt.', 'Beispielstadt öffnen', go) : go(); };
-function toTitle() { saveNow(); setTool(null); select(null); demoCity(); S.tod = 16.6; peds.length = cars.length = 0; Object.assign(goalV, { x: -34, z: -6, yaw: .55, pitch: .5, dist: 205 }); Object.assign(view, goalV); speed = 1; titleDraw(); setPhase('title'); }
+function toTitle(sold) { if (sold) { phase = 'title'; try { localStorage.removeItem('rs1-stadt'); } catch { } } saveNow(); setTool(null); select(null); demoCity(); S.tod = 16.6; peds.length = cars.length = 0; Object.assign(goalV, { x: -34, z: -6, yaw: .55, pitch: .5, dist: 205 }); Object.assign(view, goalV); speed = 1; titleDraw(); setPhase('title'); }
 
 // ---------- Papier ----------
 let firstPaper = false;
@@ -129,11 +138,12 @@ function menu() {
 }
 $('finish').onclick = () => finish();
 function finish() {
-  calcStats(); setTool(null); select(null); const L = LEVELS[S.level], old = speed; speed = 0; const blds = S.objs.filter(o => DEF[o.t].lot).length, stars = [[L.goal ? stats.pop >= L.goal : stats.pop >= 100, L.goal ? `${nf.format(L.goal)} Einwohner erreicht` : 'Mindestens 100 Einwohner'], [stats.pop > 0 && stats.happy >= 75, 'Mindestens 75 % zufrieden'], [S.earned >= 100000, 'Mindestens 100.000 € verdient']];
+  calcStats(); setTool(null); select(null); const L = LEVELS[S.level], price = salePrice(), cash = Math.max(0, Math.round(Math.min(money(), S.earned + S.bonus))), blds = S.objs.filter(o => DEF[o.t].lot).length, stars = [[L.goal ? stats.pop >= L.goal : stats.pop >= 100, L.goal ? `${nf.format(L.goal)} Einwohner erreicht` : 'Mindestens 100 Einwohner'], [stats.pop > 0 && stats.happy >= 75, 'Mindestens 75 % zufrieden'], [S.earned >= 100000, 'Mindestens 100.000 € verdient']];
   const star = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.4-6 3.4 1.3-6.7-5-4.6 6.8-.8z"/></svg>';
-  dialog(`<div class="sign"><b>${esc(S.name)}</b><span>${stars.filter(s => s[0]).length} von 3 Sternen</span></div><dl><dt>Einwohner</dt><dd>${nf.format(stats.pop)}</dd><dt>Geld verdient</dt><dd>${eur(S.earned)}</dd><dt>Zufriedenheit</dt><dd>${stats.pop ? stats.happy + ' %' : 'niemand da'}</dd><dt>Gebäude</dt><dd>${nf.format(blds)}</dd><dt>Bäume, Bänke und Kleinigkeiten</dt><dd>${nf.format(S.objs.filter(o => !DEF[o.t].lot && !o.free).length)}</dd></dl><div class="stars">${stars.map(([g, t]) => `<span class="${g ? 'got' : ''}">${star}${t}${g ? '' : ' (nicht geschafft)'}</span>`).join('')}</div><div class="row"><button class="go" data-d="new">Neue Runde</button><button data-d="on">Weiter zuschauen</button><button data-d="quit">Aufhören</button></div>`, d => {
-    closeDialog(); if (d === 'on') { speed = old || 1; topDraw(); return; } if (!d) return; const r = store.get('rs1-runden') || []; r.unshift({ name: S.name, pop: stats.pop, earned: Math.round(S.earned), happy: stats.happy }); store.set('rs1-runden', r.slice(0, 20)); toTitle(); if (d === 'new') $('cname').select();
+  dialog(`<div class="sign"><b>${esc(S.name)}</b><span>${stars.filter(s => s[0]).length} von 3 Sternen</span></div><dl><dt>Einwohner</dt><dd>${nf.format(stats.pop)}</dd><dt>Geld verdient</dt><dd>${eur(S.earned)}</dd><dt>Zufriedenheit</dt><dd>${stats.pop ? stats.happy + ' %' : 'niemand da'}</dd><dt>Gebäude</dt><dd>${nf.format(blds)}</dd><dt>Bäume, Bänke und Kleinigkeiten</dt><dd>${nf.format(S.objs.filter(o => !DEF[o.t].lot && !o.free).length)}</dd>${L.goal ? `<dt>Wert deiner Stadt</dt><dd>${eur(price)}</dd>` : ''}</dl><div class="stars">${stars.map(([g, t]) => `<span class="${g ? 'got' : ''}">${star}${t}${g ? '' : ' (nicht geschafft)'}</span>`).join('')}</div>${L.goal ? `<p>Beim Verkauf nimmst du ${eur(price + cash)} mit in die nächste Runde: den Wert deiner Stadt und das verdiente Geld, das noch in der Kasse liegt. Viele zufriedene Bewohner machen die Stadt wertvoller.</p><button class="go" data-d="sell">Stadt verkaufen</button>` : ''}<div class="row"><button class="${L.goal ? '' : 'go'}" data-d="new">Neue Runde</button><button data-d="on">Weiter zuschauen</button><button data-d="quit">Aufhören</button></div>`, d => {
+    closeDialog(); if (d !== 'new' && d !== 'quit' && d !== 'sell') return; if (d === 'sell') return ask(`${S.name} verkaufen?`, `Du bekommst ${eur(price + cash)} für die nächste Runde. Die Stadt gehört dir danach nicht mehr.`, 'Verkaufen', () => { note(); setCarry(carry + price + cash); toTitle(true); [523, 659, 784].forEach((f, i) => setTimeout(() => snd(f, .16), i * 150)); }); note(); toTitle(); if (d === 'new') $('cname').select();
   });
+  function note() { const r = store.get('rs1-runden') || []; r.unshift({ name: S.name, pop: stats.pop, earned: Math.round(S.earned), happy: stats.happy }); store.set('rs1-runden', r.slice(0, 20)); }
 }
 function uiAll() { topDraw(); tabsDraw(); itemsDraw(); uiInspect(); hudDraw(); }
 
