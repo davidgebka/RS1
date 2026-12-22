@@ -116,6 +116,7 @@ input[type=range]{width:100%;height:32px;accent-color:var(--ink);display:block;m
 #floats div{position:absolute;left:0;top:0;white-space:nowrap;background:var(--y);font-weight:700;border-radius:8px;padding:3px 9px;box-shadow:0 2px 8px #0004}
 #floats .say{background:#fff;font-weight:500;white-space:normal;width:max-content;max-width:230px;padding:8px 12px;font-size:15px}#floats .say b{display:block}
 body[data-phase=title] #floats,body[data-phase=paper] #floats{display:none}
+#hud.poor #feed{bottom:292px}
 /* Spaziergang */
 #unwalk{position:absolute;top:max(14px,env(safe-area-inset-top));left:14px}
 #walkhint{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:8px;padding:8px 14px;margin:0;width:max-content;max-width:calc(100vw - 30px)}
@@ -138,7 +139,7 @@ kbd{font:600 14px Barlow,sans-serif;background:var(--soft);border-radius:4px;pad
 #hud footer{flex-direction:column;align-items:stretch;gap:6px;left:6px;right:6px;bottom:max(6px,env(safe-area-inset-bottom))}
 #purse{width:max-content;grid-template-columns:auto auto auto;column-gap:12px;padding:7px 12px;align-items:end}#purse b{font-size:21px;margin:0;grid-row:2}#purse small{display:none}#purse button{grid-column:3;grid-row:1/3;margin:0;font-size:14px;padding:0 10px}
 #items{min-height:118px}#items button{width:112px;grid-template-rows:62px auto;font-size:13px}#items .pic{height:62px}#tabs input{margin-left:0}
-#feed,#toast{bottom:278px}#people{top:190px;max-height:calc(100vh - 460px)}#goal,#sky{top:190px}
+#purse #aid{grid-column:1/-1;grid-row:3;margin-top:6px}#feed,#toast,#hud.poor #feed{bottom:278px}#hud.poor #feed,#hud.poor #toast{bottom:330px}#people{top:190px;max-height:calc(100vh - 460px)}#goal,#sky{top:190px}
 #inspect,#mini.none+#inspect{top:auto;bottom:6px;left:6px;right:6px;width:auto;max-height:46vh;z-index:4}
 #paperdone{min-width:120px}}
 @media(max-height:560px) and (min-width:761px){#items{min-height:104px}#items button{grid-template-rows:52px auto}#items .pic{height:52px}#inspect{top:70px;bottom:12px;right:232px;z-index:4}#purse small{display:none}#feed,#toast{bottom:200px}}

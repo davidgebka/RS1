@@ -1,7 +1,7 @@
 // Beispielstadt: läuft hinter dem Titelbild und lässt sich weiterbauen
 function demoCity() {
   clearAll(); const R = rng(42);
-  S.name = 'Sonnenau'; S.level = 'frei'; S.land = 'fluss'; landscape('fluss', 3); S.sketch = []; S.spent = S.earned = S.bonus = S.sec = 0; S.goalSeen = false;
+  S.name = 'Sonnenau'; S.level = 'frei'; S.land = 'fluss'; landscape('fluss', 3); S.sketch = []; S.spent = S.earned = S.bonus = S.aid = S.sec = 0; S.goalSeen = false;
   const road = (i0, j0, i1, j1, v = 1) => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) S.r[idx(i, j)] = v; };
   const V = [6, 14, 22, 30, 38], H = [10, 18, 26, 34, 42, 50];
   for (const v of V) road(v, H[0], v, H[5]); for (const h of H) road(V[0], h, V[4], h); road(38, 26, 58, 26); road(38, 42, 58, 42); road(58, 26, 58, 42);
