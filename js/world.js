@@ -33,7 +33,7 @@ const geoCache = new Map();
 const lotOf = o => { const L = DEF[o.t].lot; return Math.round(o.a / (Math.PI / 2)) & 1 ? [L[1], L[0]] : L; };
 function keyOf(o) {
   const d = DEF[o.t];
-  if (!d.gen) return o.t + '|' + (o.p.c || '');
+  if (!d.gen) return o.t + '|' + (o.p.c || '') + (d.parts ? '|' + full(o).x.join('.') : '');
   const p = full(o); return [o.t, p.w, p.d, p.f, p.wall, p.roofc, p.acc, p.roof, p.win, p.x.join('.')].join('|');
 }
 function full(o) { return { ...DEF[o.t].p, ...o.p }; }
@@ -42,7 +42,7 @@ function geoOf(o) {
   if (!g) {
     const d = DEF[o.t], G = new Geo(7);
     if (d.gen) { const p = full(o), [a, b] = d.lot; building(G, p, a * T, b * T); if (d.ext) d.ext(G, p, a * T, b * T); }
-    else d.b(G, o.p.c || d.c);
+    else d.b(G, o.p.c || d.c, d.parts && full(o).x);
     g = G.build(); geoCache.set(k, g);
     if (geoCache.size > 700) for (const q of geoCache.keys()) if (!buckets.has(q) && q !== k) { geoCache.get(q).dispose(); geoCache.delete(q); }
   }
@@ -140,7 +140,7 @@ const byId = new Map();
 function addObj(o, animateIn) {
   o.id = o.id || nextId++; nextId = Math.max(nextId, o.id + 1); S.objs.push(o); byId.set(o.id, o);
   if (DEF[o.t].lot) { const own = new Set(tilesOf(o).map(([i, j]) => { occ[idx(i, j)] = o.id; return idx(i, j); }));
-    if (animateIn) for (const q of S.objs.slice()) if (!DEF[q.t].lot && own.has(idx(toTile(q.x), toTile(q.z))) && (DEF[q.t].cat === 'natur' || insideBody(o, q.x, q.z, .3))) removeObj(q); roadsBeside(o); }
+    if (animateIn) for (const q of S.objs.slice()) if (!DEF[q.t].lot && own.has(idx(toTile(q.x), toTile(q.z))) && (DEF[q.t].cat === 'natur' || DEF[o.t].parts?.[q.t] || insideBody(o, q.x, q.z, .3))) removeObj(q); roadsBeside(o); }
   if (animateIn) { o.rise = 0; rising.add(o); }
   touch(o); makeLabel(o); return o;
 }
@@ -254,6 +254,7 @@ const isCol = c => /^#[0-9a-f]{6}$/i.test(c), num = (v, a, b, d) => Number.isFin
 // nimmt nur bekannte Werte an, damit auch fremde Stadt-Codes nichts kaputt machen
 function cleanP(t, p) {
   const d = DEF[t], r = {}; if (!p || typeof p !== 'object') return r;
+  if (d.parts && Array.isArray(p.x)) r.x = Object.keys(d.parts).filter(k => p.x.includes(k));
   if (d.gen) { const [a, b] = d.lot; if (p.w) r.w = num(p.w, 4, a * T - .2, d.p.w); if (p.d) r.d = num(p.d, 4, b * T - 1, d.p.d); if (p.f) r.f = Math.round(num(p.f, 1, 40, d.p.f)); for (const k of ['wall', 'roofc', 'acc']) if (isCol(p[k])) r[k] = p[k]; if (ROOF_NAMES[p.roof]) r.roof = p.roof; if (WIN_NAMES[p.win]) r.win = p.win; if (Array.isArray(p.x)) r.x = Object.keys(EXTRAS).filter(k => p.x.includes(k)); if (typeof p.name === 'string') r.name = p.name.slice(0, 40); }
   else { if (isCol(p.c)) r.c = p.c; if (p.s) r.s = num(p.s, .4, 3, 1); }
   if (typeof p.txt === 'string') r.txt = p.txt.slice(0, 24); return r;
