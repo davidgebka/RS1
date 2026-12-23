@@ -145,7 +145,7 @@ const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagNam
 addEventListener('keydown', e => {
   if (typing() || !$('dialog').hidden) { if (e.key === 'Escape') { if (!$('dialog').hidden) closeDialog(); else document.activeElement.blur(); } return; } const k = e.key.toLowerCase();
   if (phase === 'paper') { if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); sketchUndo(); } return; }
-  if (phase === 'walk') { if (k === 'escape') endWalk(); keys[k] = 1; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); return; } if (phase !== 'play') return;
+  if (phase === 'walk') { if (k === 'escape') inside ? leave() : endWalk(); if ((k === 'e' || k === 'enter') && !e.repeat) inside ? leave() : doorOf && enter(doorOf); keys[k] = 1; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); return; } if (phase !== 'play') return;
   if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (k === 'y') { e.preventDefault(); redo(); } return; }
   if (k === 'escape') { if (tool) setTool(null); else select(null); closePops(); } else if (k === 'r') rotate(e.shiftKey ? -1 : 1); else if ((k === 'delete' || k === 'backspace') && sel) removeSel(); else if (k === 'm' && sel) moveSel(); else if (k === 'c' && sel) copySel(); else if (k === 'x') setTool(tool?.erase ? null : { erase: 1 }); else keys[k] = 1; if (k.startsWith('arrow')) e.preventDefault();
 });
@@ -157,12 +157,14 @@ function copySel() { const o = sel, p = structuredClone(o.p); delete p.name; gho
 
 // ---------- Spaziergang ----------
 function startWalk() { setTool(null); select(null); let best = [0, 0], bd = 1e9; for (const [i, j] of walks) { const d = Math.hypot(toPos(i) - goalV.x, toPos(j) - goalV.z); if (d < bd) { bd = d; best = corner(i, j, 1, 1); } } if (bd > 1e8) best = [goalV.x, goalV.z]; walk.x = best[0]; walk.z = best[1]; walk.yaw = goalV.yaw; walk.pitch = 0; setPhase('walk'); }
-function endWalk() { goalV.x = walk.x; goalV.z = walk.z; goalV.dist = Math.min(goalV.dist, 120); setPhase('play'); }
+function endWalk() { if (inside) leave(); goalV.x = walk.x; goalV.z = walk.z; goalV.dist = Math.min(goalV.dist, 120); setPhase('play'); }
 function free(x, z) { const i = toTile(x), j = toTile(z); if (!inMap(i, j)) return false; if (isWater(i, j) && !S.r[idx(i, j)]) return false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (inMap(i + a, j + b)) { const o = byId.get(occ[idx(i + a, j + b)]); if (o && insideBody(o, x, z, .5)) return false; } return true; }
 function moveCam(dt) {
   if (phase === 'walk') {
     let mx = walk.mx, mz = walk.mz; if (keys.w || keys.arrowup) mz -= 1; if (keys.s || keys.arrowdown) mz += 1; if (keys.a) mx -= 1; if (keys.d) mx += 1; if (keys.arrowleft) walk.yaw += dt * 1.8; if (keys.arrowright) walk.yaw -= dt * 1.8; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-    const s = dt * (keys.shift ? 11 : 5), c = Math.cos(walk.yaw), n = Math.sin(walk.yaw), dx = (mx * c + mz * n) * s, dz = (-mx * n + mz * c) * s; const stuck = !free(walk.x, walk.z); if (stuck || free(walk.x + dx, walk.z)) walk.x += dx; if (stuck || free(walk.x, walk.z + dz)) walk.z += dz;
+    const s = dt * (keys.shift ? 11 : 5), c = Math.cos(walk.yaw), n = Math.sin(walk.yaw), dx = (mx * c + mz * n) * s, dz = (-mx * n + mz * c) * s;
+    if (inside) { walkInside(dt, dx * .7, dz * .7); if (inside) { camera.position.set(walk.x, 1.6 + (l ? Math.sin(performance.now() * .011) * .025 : 0), walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); return; } } else { walkOutside(dt, dx, dz); if (inside) return moveCam(0); }
+    const stuck = !free(walk.x, walk.z); if (stuck || free(walk.x + dx, walk.z)) walk.x += dx; if (stuck || free(walk.x, walk.z + dz)) walk.z += dz;
     camera.position.set(walk.x, groundY(walk.x, walk.z) * (S.r[idx(Math.max(0, Math.min(N - 1, toTile(walk.x))), Math.max(0, Math.min(N - 1, toTile(walk.z))))] ? 1 : 1) + 1.7 + (l ? Math.sin(performance.now() * .011) * .035 : 0), walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); return;
   }
   if (phase === 'play') { let x = 0, y = 0; if (keys.w || keys.arrowup) y += 1; if (keys.s || keys.arrowdown) y -= 1; if (keys.a || keys.arrowleft) x += 1; if (keys.d || keys.arrowright) x -= 1; if (x || y) panPx(x * dt * 620, y * dt * 620); if (keys.q) goalV.yaw -= dt * 1.5; if (keys.e) goalV.yaw += dt * 1.5; if (keys['+']) goalV.dist *= 1 - dt; if (keys['-']) goalV.dist *= 1 + dt; clampV(); }

@@ -14,7 +14,7 @@ addEventListener('pagehide', saveNow); document.addEventListener('visibilitychan
 let ac = null; function audioOn() { if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { } if (ac && ac.state === 'suspended') ac.resume().catch(() => { }); }
 function snd(f, d = .08) { if (!sound || !ac || ac.state !== 'running') return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + d); g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.0005, t + d + .06); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .08); }
 let toastT; function toast(s, quick) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), quick ? 900 : 2800); }
-function setPhase(p) { phase = p; document.body.dataset.phase = p; ghost.visible = false; closePops(); border.visible = p === 'play'; if (p === 'play') { miniRender(); uiAll(); zoomLimit(); } if (p === 'walk') $('walkhint').textContent = 'Laufen mit W A S D, umsehen mit gedrückter Maus, rennen mit Umschalt'; }
+function setPhase(p) { phase = p; document.body.dataset.phase = p; ghost.visible = false; closePops(); border.visible = p === 'play'; if (p === 'play') { miniRender(); uiAll(); zoomLimit(); } if (p === 'walk') $('walkhint').textContent = 'Laufen mit W A S D, umsehen mit gedrückter Maus, rennen mit Umschalt, durch Türen einfach durchlaufen'; if (p !== 'walk') dropRoom(); doorOf = null; placeDraw(); }
 
 // ---------- Stadtverkauf ----------
 // Im Sparschwein sammelt sich der Erlös aller verkauften Städte
@@ -138,7 +138,7 @@ function showHelp(k) { cat = HELP[k]; query = ''; $('search').value = ''; setToo
 let wishT = 25; function wishes(dt) { if ((wishT -= dt) > 0 || !stats.low || !peds.length) return; wishT = 45; const p = pick(peds), k = stats.low, t = pick(WISH[k]); news(`${p.name}: „${t}“`, () => { showHelp(k); if (peds.includes(p)) greet(p, t); }, true); }
 let say = null; function sayPed(p) { talk = p; say = { p, t: 0, txt: Math.random() < .55 && stats.low ? pick(WISH[stats.low]) : S.weather === 'regen' ? 'Zum Glück habe ich meinen Schirm dabei.' : S.season === 3 && Math.random() < .5 ? 'Brr, ist das kalt heute!' : pick(HAPPY) }; snd(620, .05); }
 function floatDraw(dt) {
-  const box = $('floats'), list = []; for (const f of floats) { f.t += dt; const p = f.o, h = DEF[p.t].gen ? full(p).f * full(p).fh + 7 : 4; list.push([p.x, h + f.t * 1.4, p.z, f.txt, '', Math.max(0, Math.min(1, 5 - f.t)), f.go]); } while (floats.length && floats[0].t > 5) floats.shift();
+  const box = $('floats'), list = []; for (const f of floats) { f.t += dt; if (inside) continue; const p = f.o, h = DEF[p.t].gen ? full(p).f * full(p).fh + 7 : 4; list.push([p.x, h + f.t * 1.4, p.z, f.txt, '', Math.max(0, Math.min(1, 5 - f.t)), f.go]); } while (floats.length && floats[0].t > 5) floats.shift();
   if (say) { say.t += dt; if (say.t > (say.long ? 14 : 7) || talk !== say.p) { if (talk === say.p) talk = null; say = null; } else list.push([say.p.x, 2.3 * pedScale + .3, say.p.z, say.txt, say.p.name, 1]); }
   while (box.children.length < list.length) box.append(document.createElement('div')); while (box.children.length > list.length) box.lastChild.remove();
   list.forEach(([x, y, z, t, name, a, go], i) => { const el = box.children[i]; el._go = go; _v.set(x, y, z).project(camera); el.className = name ? 'say' : ''; const want = name + t; if (el._t !== want) { el._t = want; el.textContent = ''; if (name) { const b = document.createElement('b'); b.textContent = name; el.append(b); } else el.innerHTML = I.person; el.append(t); } el.style.opacity = _v.z > 1 ? 0 : a; el.style.transform = `translate(${(_v.x + 1) / 2 * innerWidth}px,${(1 - _v.y) / 2 * innerHeight}px) translate(-50%,-100%)`; });
@@ -178,7 +178,7 @@ $('unwalk').onclick = endWalk;
 
 // ---------- Schleife ----------
 let quality = Math.min(2, devicePixelRatio || 1), slow = 0, last = performance.now(), simTime = 0, wall = 0;
-function resize() { renderer.setPixelRatio(quality); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < .8 ? 56 : 42; camera.updateProjectionMatrix(); if (phase === 'paper') sheetRender(); if (phase === 'play') zoomLimit(); }
+function resize() { renderer.setPixelRatio(quality); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = inside ? camera.aspect < .8 ? 78 : 62 : camera.aspect < .8 ? 56 : 42; camera.updateProjectionMatrix(); if (phase === 'paper') sheetRender(); if (phase === 'play') zoomLimit(); }
 addEventListener('resize', resize);
 const focusV = new THREE.Vector3();
 function frame(now) {
@@ -187,9 +187,9 @@ function frame(now) {
   pedScale = phase === 'walk' ? 1 : Math.max(1, Math.min(3, 1 + (view.dist - 50) / 130)); const run = !$('dialog').hidden ? 0 : speed, sd = dt * run; wall += dt; flush(); if (dirtyCh.size) flushGround(); if (scenery) sceneryChanged(); if (netDirty) buildNet();
   if (phase !== 'title') { let left = sd; while (left > 0) { economy(Math.min(.2, left)); left -= .2; } } else if ((tStat -= dt) <= 0) { calcStats(); tStat = 2; }
   if (run) { for (let q = 0; q < run; q++) { simTime += dt; traffic(dt, simTime); people(dt, simTime); } if (cycle && phase !== 'title') S.tod = (S.tod + sd * 24 / 420) % 24; }
-  animate(dt, simTime); moveCam(dt); const w = phase === 'walk', near = w ? .3 : Math.max(.3, view.dist * .02), fd = w ? 0 : Math.max(0, view.dist - 300) * 1.5; if (Math.abs(near - camera.near) > camera.near * .1) { camera.near = near; camera.updateProjectionMatrix(); } scene.fog.near = 500 + fd; scene.fog.far = 1700 + fd; focusV.set(w ? walk.x - Math.sin(walk.yaw) * 30 : view.x, 0, w ? walk.z - Math.cos(walk.yaw) * 30 : view.z); atmosphere(dt, simTime + (run ? 0 : 0), focusV, w ? 70 : view.dist);
+  animate(dt, simTime); moveCam(dt); const w = phase === 'walk', near = w ? inside ? .08 : .3 : Math.max(.3, view.dist * .02), fd = w ? 0 : Math.max(0, view.dist - 300) * 1.5; if (Math.abs(near - camera.near) > camera.near * .1) { camera.near = near; camera.updateProjectionMatrix(); } scene.fog.near = 500 + fd; scene.fog.far = 1700 + fd; focusV.set(w ? walk.x - Math.sin(walk.yaw) * 30 : view.x, 0, w ? walk.z - Math.cos(walk.yaw) * 30 : view.z); atmosphere(dt, simTime + (run ? 0 : 0), focusV, w ? 70 : view.dist);
   if (phase === 'play') { uiT -= dt; if (uiT <= 0) { uiT = .5; hudDraw(); topDraw(); if (sel && $('ostat')) { const [s] = statusOf(sel); $('ostat').textContent = s; } if (!$('sky').hidden && cycle && document.activeElement?.id !== 'tod') { $('tod').value = S.tod; $('todo').textContent = `${Math.floor(S.tod)}:${String(Math.floor(S.tod % 1 * 60)).padStart(2, '0')} Uhr`; } } picStep(); }
-  if (phase === 'play' && run) wishes(dt); floatDraw(dt); renderer.render(scene, camera);
+  if (phase === 'play' && run) wishes(dt); floatDraw(dt); renderer.render(inside ? roomScene : scene, camera);
 }
 setInterval(() => phase !== 'title' && saveNow(), 10000);
 document.fonts?.load?.('700 40px Barlow').then(() => { for (const o of [...labels.keys()]) makeLabel(o); }).catch(() => { });
