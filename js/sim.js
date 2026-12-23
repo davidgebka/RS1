@@ -33,10 +33,10 @@ const arms = (i, j) => roadAt(i, j) ? [0, 1, 2, 3].filter(d => roadAt(i + DX[d],
 const CARV = COLS.filter(c => c !== '#e58fb0').map(c => ['auto', c]).concat([['van', '#f4f2ec'], ['van', '#f7c600'], ['bus', '#c8322d'], ['umzug', '#e58a1f']]);
 const carMesh = CARV.map(([k, c]) => { const G = new Geo(); B.car(G, c, k); const m = new THREE.InstancedMesh(G.build(), MAT, 90); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); return m; });
 const cars = [], LANE = 1.25;
-function route(c) { const o = arms(c.i, c.j), back = (c.h + 2) % 4, f = o.filter(d => d !== back); c.e = f.length ? (f.includes(c.h) && Math.random() < .5 ? c.h : pick(f)) : back;
-  const cx = toPos(c.i), cz = toPos(c.j), rt = d => [DX[(d + 1) % 4] * LANE, DZ[(d + 1) % 4] * LANE], a = rt(c.h), b = rt(c.e);
-  c.p0 = [cx - DX[c.h] * 4 + a[0], cz - DZ[c.h] * 4 + a[1]]; c.p3 = [cx + DX[c.e] * 4 + b[0], cz + DZ[c.e] * 4 + b[1]];
-  const k = c.e === c.h ? 2.67 : c.e === back ? 6 : 2.6; c.p1 = [c.p0[0] + DX[c.h] * k, c.p0[1] + DZ[c.h] * k]; c.p2 = [c.p3[0] - DX[c.e] * k, c.p3[1] - DZ[c.e] * k];
+function route(c) { if (curveDirty) solveCurves(); const o = arms(c.i, c.j), back = (c.h + 2) % 4, f = o.filter(d => d !== back); c.e = f.length ? (f.includes(c.h) && Math.random() < .5 ? c.h : pick(f)) : back;
+  const A = joint(c.i, c.j, back), E = joint(c.i, c.j, c.e), hx = -A[2], hz = -A[3], ex = E[2], ez = E[3];
+  c.p0 = [A[0] - hz * LANE, A[1] + hx * LANE]; c.p3 = [E[0] - ez * LANE, E[1] + ex * LANE];
+  const k = c.e === back ? 6 : Math.hypot(c.p3[0] - c.p0[0], c.p3[1] - c.p0[1]) * (c.e === c.h ? .34 : .4); c.p1 = [c.p0[0] + hx * k, c.p0[1] + hz * k]; c.p2 = [c.p3[0] - ex * k, c.p3[1] - ez * k];
   let L = 0, q = c.p0; for (let s = 1; s <= 6; s++) { const w = bez(c, s / 6); L += Math.hypot(w[0] - q[0], w[1] - q[1]); q = w; } c.L = L; }
 const bez = (c, t) => { const u = 1 - t, a = u * u * u, b = 3 * u * u * t, d = 3 * u * t * t, e = t * t * t; return [a * c.p0[0] + b * c.p1[0] + d * c.p2[0] + e * c.p3[0], a * c.p0[1] + b * c.p1[1] + d * c.p2[1] + e * c.p3[1]]; };
 function spawnCar() { const [i, j] = pick(roads), a = arms(i, j); if (!a.length || a.length > 2) return; const h = (pick(a) + 2) % 4; const v = vans >= 1 ? (vans--, CARV.length - 1) : Math.random() < .06 ? CARV.length - 2 : Math.floor(Math.random() * (CARV.length - 2)), c = { i, j, h, v, t: Math.random() * .8, sp: 0, max: 7 + Math.random() * 3.5, stuck: 0, len: CARV[v][0] === 'bus' ? 11 : CARV[v][0] === 'umzug' ? 7.5 : 5 }; route(c); [c.x, c.z] = bez(c, c.t); if (cars.some(q => Math.hypot(q.x - c.x, q.z - c.z) < 9)) return; cars.push(c); }
@@ -60,7 +60,7 @@ const PV = [], SKIN = ['#f0c8a4', '#d9a47a', '#a8734a', '#6e472e'], HAIR = ['#2b
 for (let i = 0; i < 14; i++) { const G = new Geo(); B.person(G, COLS[i % COLS.length], ['#2f3b57', '#33373d', '#6b5a45', '#4a5b6b'][i % 4], SKIN[i % 4], HAIR[(i * 3) % 5], i % 5 === 1); const m = new THREE.InstancedMesh(G.build(), MAT, 60); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); PV.push(m); }
 const umb = (() => { const G = new Geo(); G.cyl(.2, .95, .15, .02, 1.1, '#333', 0, .02, 5); G.cyl(.2, 1.95, .15, .62, .3, '#ffffff', 0, .03, 8); const m = new THREE.InstancedMesh(G.build(), MAT, 320); m.count = 0; m.frustumCulled = false; scene.add(m); return m; })();
 const peds = [];
-const corner = (i, j, sx, sz) => { const k = idx(i, j), o = S.r[k] === 1 ? 3.15 : S.r[k] === 2 ? .85 : 2.2; return [toPos(i) + sx * o, toPos(j) + sz * o]; };
+const corner = (i, j, sx, sz) => { const k = idx(i, j), o = S.r[k] === 1 ? 3.15 : S.r[k] === 2 ? .85 : 2.2; if (curveDirty) solveCurves(); if (bent[k]) return curveSide(i, j, toPos(i) + sx * o, toPos(j) + sz * o, o); return [toPos(i) + sx * o, toPos(j) + sz * o]; };
 function stepPed(p) {
   const R = Math.random, opt = []; // aus dem Feld heraus oder an der Kante entlang
   for (const [dx, dz] of [[p.sx, 0], [0, p.sz]]) if (walkAt(p.i + dx, p.j + dz)) opt.push([p.i + dx, p.j + dz, dx ? -p.sx : p.sx, dz ? -p.sz : p.sz, 3]);
@@ -69,13 +69,15 @@ function stepPed(p) {
   const f = opt.filter(o => !(o[0] === p.pi && o[1] === p.pj && o[2] === p.psx && o[3] === p.psz)); let s = 0; for (const o of f) s += o[4]; let r = R() * s, c = f[0] || opt[0]; for (const o of f) { r -= o[4]; if (r <= 0) { c = o; break; } }
   p.pi = p.i; p.pj = p.j; p.psx = p.sx; p.psz = p.sz;[p.i, p.j, p.sx, p.sz] = c; const w = corner(p.i, p.j, p.sx, p.sz); p.tx = w[0] + (R() - .5) * .9; p.tz = w[1] + (R() - .5) * .9;
 }
+function makePed(i, j, name) { const p = { i, j, sx: Math.random() < .5 ? 1 : -1, sz: Math.random() < .5 ? 1 : -1, v: Math.floor(Math.random() * PV.length), sp: 1 + Math.random() * .7, s: name ? 1 : Math.random() < .22 ? .68 : .95 + Math.random() * .1, name: name || pick(FIRST) + ' ' + pick(LAST), f: Math.random() * 9 };[p.x, p.z] = corner(i, j, p.sx, p.sz); stepPed(p); return p; }
+let pedScale = 1; // von weit oben werden Figuren größer gezeichnet, damit man sie sieht
 function people(dt, time) {
   const night = S.tod < 5.5 || S.tod > 23 ? .25 : 1, want = walks.length ? Math.min(300, Math.ceil(stats.pop * .45 * night), walks.length * 2) : 0;
-  if (peds.length < want) for (let q = 0; q < 2; q++) { const [i, j] = pick(walks), p = { i, j, sx: Math.random() < .5 ? 1 : -1, sz: Math.random() < .5 ? 1 : -1, v: Math.floor(Math.random() * PV.length), sp: 1 + Math.random() * .7, s: Math.random() < .22 ? .68 : .95 + Math.random() * .1, name: pick(FIRST) + ' ' + pick(LAST), f: Math.random() * 9 };[p.x, p.z] = corner(i, j, p.sx, p.sz); stepPed(p); peds.push(p); } else if (peds.length > want + 4) { const p = peds.pop(); if (p === talk) talk = null; }
+  if (peds.length < want) for (let q = 0; q < 2; q++) { const [i, j] = pick(walks); peds.push(makePed(i, j)); } else if (peds.length > want + 4) { const p = peds.pop(); if (p === talk) talk = null; }
   const cnt = PV.map(() => 0); let u = 0;
   for (let n = peds.length - 1; n >= 0; n--) { const p = peds[n]; if (!walkAt(p.i, p.j)) { peds.splice(n, 1); if (p === talk) talk = null; continue; }
     const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz); if (d < .15) stepPed(p); else if (p !== talk) { const s = Math.min(d, p.sp * dt); p.x += dx / d * s; p.z += dz / d * s; const a = Math.atan2(dx, dz), e = Math.atan2(Math.sin(a - (p.a || 0)), Math.cos(a - (p.a || 0))); p.a = (p.a || 0) + e * Math.min(1, dt * 8); }
-    if (cnt[p.v] >= 60) continue; const w = p === talk ? 0 : Math.sin((time + p.f) * p.sp * 7); _q.setFromEuler(_e.set(0, (p.a || 0) + w * .1, w * .06, 'YXZ')); _m.compose(_p.set(p.x, groundY(p.x, p.z) + Math.abs(w) * .05, p.z), _q, _s.setScalar(p.s * 1.08)); PV[p.v].setMatrixAt(cnt[p.v]++, _m); if (S.weather === 'regen' && u < 320) { umb.setMatrixAt(u, _m); umb.setColorAt(u++, lin(COLS[(p.v * 3 + n) % 7])); } }
+    if (cnt[p.v] >= 60) continue; const w = p === talk ? 0 : Math.sin((time + p.f) * p.sp * 7); _q.setFromEuler(_e.set(0, (p.a || 0) + w * .1, w * .06, 'YXZ')); _m.compose(_p.set(p.x, groundY(p.x, p.z) + Math.abs(w) * .05, p.z), _q, _s.setScalar(p.s * 1.08 * pedScale)); PV[p.v].setMatrixAt(cnt[p.v]++, _m); if (S.weather === 'regen' && u < 320) { umb.setMatrixAt(u, _m); umb.setColorAt(u++, lin(COLS[(p.v * 3 + n) % 7])); } }
   PV.forEach((m, i) => { m.count = cnt[i]; m.instanceMatrix.needsUpdate = true; }); umb.count = u; umb.instanceMatrix.needsUpdate = true; if (umb.instanceColor) umb.instanceColor.needsUpdate = true;
 }
 let talk = null;
@@ -105,7 +107,7 @@ function atmosphere(dt, time, focus, dist) {
   skyU.sunDir.value.set(Math.cos(a) * .8, el, .42).normalize(); mixc('#0c1734', wet ? '#8fa3b3' : '#3f8fd6', day, skyU.top.value); mixc('#1d2c50', wet ? '#c2ccd3' : '#cfe6f2', day, skyU.bot.value); skyU.bot.value.lerp(_c.set('#f2a06a'), dusk * (wet ? .2 : .75)); skyU.sunC.value.set(dusk > .3 ? '#ffb070' : '#fff3d8').multiplyScalar(wet ? .1 : day); skyU.night.value = wet ? 0 : night;
   scene.fog.color.copy(skyU.bot.value); hemi.intensity = 1.5 + day * (wet ? .75 : .3); mixc('#5a76b8', '#d8ebff', day, hemi.color); mixc('#26304a', '#9a9468', day, hemi.groundColor);
   const L = el > -.02 ? 1 : -1; sun.intensity = L > 0 ? day * (wet ? .7 : 3.1) : .95 * night; mixc(dusk > 0 ? '#ff9a52' : '#fff', '#fff1d6', 1 - dusk, sun.color); if (L < 0) sun.color.set('#8fa8e8');
-  const R = Math.max(45, Math.min(230, dist * .95)); if (Math.abs(R - shadowR) > 4) { shadowR = R; const q = sun.shadow.camera; q.left = q.bottom = -R; q.right = q.top = R; q.near = 10; q.far = 900; q.updateProjectionMatrix(); }
+  const R = Math.max(45, Math.min(380, dist * (dist > 450 ? .6 : .95) + (dist > 450 ? 60 : 0))); if (Math.abs(R - shadowR) > 4) { shadowR = R; const q = sun.shadow.camera; q.left = q.bottom = -R; q.right = q.top = R; q.near = 10; q.far = 1000; q.updateProjectionMatrix(); }
   sun.target.position.copy(focus); sun.position.copy(skyU.sunDir.value).multiplyScalar(L).setY(Math.max(.2, skyU.sunDir.value.y * L)).normalize().multiplyScalar(420).add(focus); sky.position.copy(camera.position);
   waterMat.color.copy(lin('#12304a')).lerp(lin('#3f94b8'), day); poolMat.opacity = night * .5; pools.visible = night > .05;
   let n = lampN; if (night > .05) for (const c of cars) if (n < 1400) { _m.compose(_p.set(c.x + Math.sin(c.ang) * 6, .1, c.z + Math.cos(c.ang) * 6), _q.setFromAxisAngle(UP, c.ang), _s.set(4, 1, 9)); pools.setMatrixAt(n++, _m); } pools.count = n; pools.instanceMatrix.needsUpdate = true;

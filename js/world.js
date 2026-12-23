@@ -21,7 +21,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, 1, .3, 2600);
+const camera = new THREE.PerspectiveCamera(42, 1, .3, 4200);
 scene.fog = new THREE.Fog('#cfe3ee', 500, 1700);
 const sun = new THREE.DirectionalLight('#fff', 3), hemi = new THREE.HemisphereLight('#cfe6ff', '#8a8a60', 1.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .25;
@@ -54,7 +54,7 @@ const occ = new Int32Array(N * N); // welches Gebäude steht auf welchem Feld
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 function groundY(x, z) {
   const i = toTile(x), j = toTile(z); if (!inMap(i, j)) return 0;
-  const k = idx(i, j);
+  const k = idx(i, j), cd = curveDist(x, z, 1); if (cd < 2.55) return .075; if (cd < 4) return .16; if (bent[k]) return S.g[k] === 4 ? .06 : curveDist(x, z, 2) < 1.6 ? .06 : 0;
   if (S.r[k] === 1) { const lx = Math.abs(x - toPos(i)), lz = Math.abs(z - toPos(j)); let side = 0; const s = [lz > 2.5 && z < toPos(j), lx > 2.5 && x > toPos(i), lz > 2.5 && z > toPos(j), lx > 2.5 && x < toPos(i)]; for (let d = 0; d < 4; d++) if (s[d] && !roadAt(i + DX[d], j + DZ[d])) side = 1; if (lx > 2.5 && lz > 2.5) side = 1; return side ? .16 : .04; }
   if (S.r[k] === 2) return .06;
   return S.g[k] === 5 ? -.7 : S.g[k] === 4 ? .06 : 0;
@@ -140,14 +140,17 @@ const byId = new Map();
 function addObj(o, animateIn) {
   o.id = o.id || nextId++; nextId = Math.max(nextId, o.id + 1); S.objs.push(o); byId.set(o.id, o);
   if (DEF[o.t].lot) { const own = new Set(tilesOf(o).map(([i, j]) => { occ[idx(i, j)] = o.id; return idx(i, j); }));
-    if (animateIn) for (const q of S.objs.slice()) if (!DEF[q.t].lot && own.has(idx(toTile(q.x), toTile(q.z))) && (DEF[q.t].cat === 'natur' || insideBody(o, q.x, q.z, .3))) removeObj(q); }
+    if (animateIn) for (const q of S.objs.slice()) if (!DEF[q.t].lot && own.has(idx(toTile(q.x), toTile(q.z))) && (DEF[q.t].cat === 'natur' || insideBody(o, q.x, q.z, .3))) removeObj(q); roadsBeside(o); }
   if (animateIn) { o.rise = 0; rising.add(o); }
   touch(o); makeLabel(o); return o;
 }
 function removeObj(o) {
   const k = S.objs.indexOf(o); if (k < 0) return; S.objs.splice(k, 1); byId.delete(o.id); rising.delete(o); untouch(o);
   if (DEF[o.t].lot) for (const [i, j] of tilesOf(o)) if (occ[idx(i, j)] === o.id) occ[idx(i, j)] = 0;
+  if (DEF[o.t].lot) roadsBeside(o);
 }
+// gebogene Straßen neben einem neuen oder abgerissenen Gebäude neu zeichnen
+function roadsBeside(o) { for (const [i, j] of tilesOf(o)) for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (inMap(i + a, j + b) && S.r[idx(i + a, j + b)]) return groundChanged(i, j); }
 function refresh(o) { untouch(o); touch(o); makeLabel(o); }
 
 // ---------- Gelände ----------
@@ -164,20 +167,21 @@ function drawTile(G, i, j) {
       G.flat(0, -2.3, 0, T, T, '#8c8462');
       const land = DX.map((dx, d) => { const q = at(dx, DZ[d]); return q !== 5 && q !== -1; });
       for (let d = 0; d < 4; d++) if (land[d]) G.at(0, 0, 0, Math.PI - d * Math.PI / 2, () => { G.poly([[h, 0, h], [-h, 0, h], [-h, -.95, h - 1.5], [h, -.95, h - 1.5]], '#d9c891'); G.poly([[h, -.95, h - 1.5], [-h, -.95, h - 1.5], [-h, -2.3, h - 2.6], [h, -2.3, h - 2.6]], '#a89b6c'); });
-      for (let d = 0; d < 4; d++) if (land[d] && land[(d + 1) % 4]) G.at(0, 0, 0, -d * Math.PI / 2, () => { G.poly([[h, .005, -h], [h - 4, .005, -h], [h - 1.5, .005, -h + 1.5], [h, .005, -h + 4]].map(p => p), grassAt(x, z)); G.poly([[h - 4, 0, -h], [h - 5.6, -1.6, -h], [h - 2.6, -1.6, -h + 2.6], [h - 1.5, 0, -h + 1.5]], '#d9c891'); G.poly([[h - 1.5, 0, -h + 1.5], [h - 2.6, -1.6, -h + 2.6], [h, -1.6, -h + 5.6], [h, 0, -h + 4]], '#d9c891'); });
+      for (let d = 0; d < 4; d++) if (land[d] && land[(d + 1) % 4]) { const e = (d + 1) % 4, q = land[(d + 2) % 4] || land[(d + 3) % 4] ? 4 : 7.9, c = at(DX[d], DZ[d]) === 2 && at(DX[e], DZ[e]) === 2 ? '#e3d3a0' : grassAt(x, z); G.at(0, 0, 0, -d * Math.PI / 2, () => { G.poly([[h, .005, -h], [h - q, .005, -h], [h, .005, -h + q]], c); G.poly([[h - q, 0, -h], [h - q - 1.4, -1.5, -h + 1.4], [h - 1.4, -1.5, -h + q + 1.4], [h, 0, -h + q]], '#d9c891'); }); }
       if (r) { const c = r === 1 ? '#a9a49a' : WOOD; G.box(0, -.55, 0, T, .54, T, c); for (const q of [-2.8, 2.8]) for (const w of [-2.8, 2.8]) G.cyl(q, -2.3, w, .35, 1.8, c); for (let d = 0; d < 4; d++) if (!(inMap(i + DX[d], j + DZ[d]) && S.r[idx(i + DX[d], j + DZ[d])])) G.at(0, 0, 0, Math.PI - d * Math.PI / 2, () => { G.box(0, .9, h - .12, T, .1, .12, IRON); for (let q = 0; q < 6; q++) G.box(-h + .5 + q * 1.4, 0, h - .12, .1, .95, .1, IRON); }); }
     } else if (g === 4) { for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) G.flat(-3 + a * 2, .05, -3 + b * 2, 2, 2, (a + b + i * 0) % 2 ? '#cfc6b8' : '#c4baab', 6); }
     else if (g === 3) { for (let a = 0; a < 5; a++) { G.box(0, 0, -3.2 + a * 1.6, T, .16, .8, '#7a5638', 6); G.flat(0, .01, -2.4 + a * 1.6, T, .8, '#694a30', 6); for (let b = 0; b < 9; b++) G.cyl(-3.6 + b * .9, .14, -3.2 + a * 1.6, .16, .35 + R() * .25, '#6f9c3a', 0, .28, 5); } }
-    else if (g === 2) { G.flat(0, 0, 0, T, T, R() < .5 ? '#e3d3a0' : '#e6d7a7'); }
+    else if (g === 2) { G.flat(0, 0, 0, T, T, '#e3d3a0'); const L = DX.map((dx, d) => { const q = at(dx, DZ[d]); return q === 0 || q === 1; }); for (let d = 0; d < 4; d++) if (L[d] && L[(d + 1) % 4] && !L[(d + 2) % 4] && !L[(d + 3) % 4]) G.at(0, 0, 0, -d * Math.PI / 2, () => G.poly([[h, .008, -h], [-h, .008, -h], [h, .008, h]], grassAt(x, z))); }
     else {
       for (const a of [-2, 2]) for (const b of [-2, 2]) G.flat(a, 0, b, 4, 4, grassAt(x + a, z + b));
-      if (!r && !occ[k]) { const n = g === 1 ? 26 : 3; for (let a = 0; a < n; a++) { const px = (R() - .5) * 7.4, pz = (R() - .5) * 7.4; if (g === 1 && a % 3) { const c = ['#d8354a', '#f7e04a', '#ffffff', '#8a5fc0', '#4a78d0'][Math.floor(R() * 5)]; G.box(px, 0, pz, .05, .45, .05, '#4c8a3a'); G.ball(px, .5, pz, .15, c, 0, .6, 0); } else G.cyl(px, 0, pz, .16, .4, '#639640', 0, .01, 3); } }
+      if (!r && !occ[k]) { const near = (a, b) => curveDist(x + a, z + b, 1) < 4.2 || curveDist(x + a, z + b, 2) < 1.9, n = g === 1 ? 26 : 3; for (let a = 0; a < n; a++) { const px = (R() - .5) * 7.4, pz = (R() - .5) * 7.4; if (near(px, pz)) { R(); continue; } if (g === 1 && a % 3) { const c = ['#d8354a', '#f7e04a', '#ffffff', '#8a5fc0', '#4a78d0'][Math.floor(R() * 5)]; G.box(px, 0, pz, .05, .45, .05, '#4c8a3a'); G.ball(px, .5, pz, .15, c, 0, .6, 0); } else G.cyl(px, 0, pz, .16, .4, '#639640', 0, .01, 3); } }
     }
-    if (r === 2) {
+    if (bent[k]) drawCurve(G, i, j);
+    if (r === 2 && !bent[k]) {
       const con = d => { const a = i + DX[d], b = j + DZ[d]; return inMap(a, b) && (S.r[idx(a, b)] || S.g[idx(a, b)] === 4); }, c = g === 5 ? '#a5794f' : '#d8cbb0';
       if (g !== 4) { G.cyl(0, 0, 0, 1.6, .05, c, 6, 1.6, 12); for (let d = 0; d < 4; d++) if (con(d)) G.at(0, 0, 0, Math.PI - d * Math.PI / 2, () => G.flat(0, .05, h / 2, 3.2, h, c, 6)); }
     }
-    if (r === 1) {
+    if (r === 1 && !bent[k]) {
       const a = [0, 1, 2, 3].map(d => roadAt(i + DX[d], j + DZ[d])), n = a.filter(Boolean).length, side = '#bdb7ab', kerb = '#dedad0';
       G.flat(0, .03, 0, T, T, '#55585d', 6);
       for (let d = 0; d < 4; d++) G.at(0, 0, 0, Math.PI - d * Math.PI / 2, () => { // lokale +z-Seite zeigt in Richtung d
@@ -193,10 +197,11 @@ function drawTile(G, i, j) {
     }
   });
 }
-function groundChanged(i, j) { for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (inMap(i + a, j + b)) dirtyCh.add(Math.floor((j + b) / CH) * (N / CH) + Math.floor((i + a) / CH)); netDirty = true; }
-function groundAll() { for (let c = 0; c < (N / CH) ** 2; c++) dirtyCh.add(c); netDirty = true; }
+function groundChanged(i, j) { curveDirty = true; for (let a = -6; a <= 6; a += 3) for (let b = -6; b <= 6; b += 3) if (inMap(i + a, j + b)) dirtyCh.add(Math.floor((j + b) / CH) * (N / CH) + Math.floor((i + a) / CH)); netDirty = true; }
+function groundAll() { curveDirty = true; for (let c = 0; c < (N / CH) ** 2; c++) dirtyCh.add(c); netDirty = true; }
 let netDirty = true;
 function flushGround() {
+  if (curveDirty) solveCurves();
   for (const c of dirtyCh) {
     const G = new Geo(), ci = c % (N / CH) * CH, cj = Math.floor(c / (N / CH)) * CH;
     for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) drawTile(G, ci + i, cj + j);

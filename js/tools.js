@@ -52,6 +52,16 @@ function setGround(id, i, j) {
   if (w === 'r' || v >= 2) for (const o of S.objs.slice()) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j && (v === 5 && w === 'g' ? !DEF[o.t].water : w === 'g' ? DEF[o.t].water || o.free : DEF[o.t].cat === 'natur' && (Math.abs(o.x - toPos(i)) < 2.6 || Math.abs(o.z - toPos(j)) < 2.6 || o.free))) removeObj(o); // Pflanzen im Weg verschwinden
   for (const o of S.objs) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j) refresh(o); return true;
 }
+// Pflanzen, die jetzt mitten auf der Kurve stünden, verschwinden; der Rest rutscht auf die richtige Höhe
+function clearCurve(cells) {
+  solveCurves(); const x0 = Math.min(...cells.map(c => c[0])) - 5, x1 = Math.max(...cells.map(c => c[0])) + 5, z0 = Math.min(...cells.map(c => c[1])) - 5, z1 = Math.max(...cells.map(c => c[1])) + 5;
+  for (const o of S.objs.slice()) { const d = DEF[o.t], i = toTile(o.x), j = toTile(o.z); if (d.lot || i < x0 || i > x1 || j < z0 || j > z1) continue; if (d.cat === 'natur' && (curveDist(o.x, o.z, 1) < 4.3 || curveDist(o.x, o.z, 2) < 1.8)) removeObj(o); else refresh(o); }
+}
+// einzelnes quer stehendes Endfeld einer freihändigen Linie weglassen, außer es schließt an etwas an
+function trimHooks(c) {
+  const [, v] = DEF[tool.t].ground, hook = (a, b, e) => c.length > 4 && (a[0] - b[0]) * (b[0] - e[0]) + (a[1] - b[1]) * (b[1] - e[1]) === 0 && ![0, 1, 2, 3].some(d => { const x = a[0] + DX[d], y = a[1] + DZ[d]; return inMap(x, y) && S.r[idx(x, y)] === v; });
+  if (hook(c[0], c[1], c[2])) c.shift(); const n = c.length; if (hook(c[n - 1], c[n - 2], c[n - 3])) c.pop();
+}
 function lineCells(a, b) { const out = [], hor = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]), s = Math.sign; let [i, j] = a; out.push([i, j]); const go = (k, to) => { while ((k ? j : i) !== to) { if (k) j += s(to - j); else i += s(to - i); out.push([i, j]); } }; if (hor) { go(0, b[0]); go(1, b[1]); } else { go(1, b[1]); go(0, b[0]); } return out; }
 function place() {
   if (!gh) return false; const why = blocked(gh); if (why) { toast(why); snd(120, .15); return false; }
@@ -80,33 +90,46 @@ function toolMove(e) {
   const p = groundPt(e.clientX, e.clientY); if (!p) return; const d = tool.t && DEF[tool.t];
   if (!act) { if (d && !d.ground) showGhost(p); else if (d || tool.erase) { const i = toTile(p.x), j = toTile(p.z), o = tool.erase && objAt(e.clientX, e.clientY); showCells(o && DEF[o.t].lot ? tilesOf(o) : inMap(i, j) ? [[i, j]] : [], tool.erase || !canGround(tool.t, i, j)); } return; }
   if (tool.erase) return eraseAt(e, p);
-  if (d.ground) { if (d.line) { act.cells = lineCells(act.a, [toTile(p.x), toTile(p.z)]).filter(([i, j]) => inMap(i, j)); previewLine(); } else brushAt(p); return; }
+  if (d.ground) { if (d.line) { const to = [toTile(p.x), toTile(p.z)]; if (wavy) { if (inMap(...act.a)) followCells(act.cells, to); } else act.cells = lineCells(act.a, to).filter(([i, j]) => inMap(i, j)); previewLine(); } else brushAt(p); return; }
   if (!d.lot && !tool.move && d.step && Math.hypot(e.clientX - act.x, e.clientY - act.y) > 8) { // Reihe ziehen: Bäume, Laternen, Hecken …
-    let g = 0; while (Math.hypot(p.x - act.last.x, p.z - act.last.z) >= d.step && g++ < 60) { const dx = p.x - act.last.x, dz = p.z - act.last.z, L = Math.hypot(dx, dz); if (d.dir) ghostRot = Math.round(-Math.atan2(dz, dx) / (Math.PI / 4)) * Math.PI / 4;
+    let g = 0; while (Math.hypot(p.x - act.last.x, p.z - act.last.z) >= d.step && g++ < 60) { const dx = p.x - act.last.x, dz = p.z - act.last.z, L = Math.hypot(dx, dz); if (d.dir) ghostRot = wavy ? -Math.atan2(dz, dx) : Math.round(-Math.atan2(dz, dx) / (Math.PI / 4)) * Math.PI / 4;
       const mid = d.dir ? d.step / 2 : 0; if (!act.n && !d.dir) { showGhost(act.last); if (place()) act.n++; } const q = { x: act.last.x + dx / L * (d.step - mid), z: act.last.z + dz / L * (d.step - mid) }; if (d.dir) { gh = { id: 0, t: tool.t, x: q.x, z: q.z, a: ghostRot, p: tool.p }; const ux = Math.cos(ghostRot), uz = -Math.sin(ghostRot); gh.x = act.last.x + ux * d.step / 2; gh.z = act.last.z + uz * d.step / 2; act.last = { x: act.last.x + ux * d.step, z: act.last.z + uz * d.step }; } else { showGhost(q); act.last = q; }
       if (place()) act.n++; else break; } }
   showGhost(p);
 }
 function toolUp(e, cancel) {
   if (!act) return; const d = tool && tool.t && DEF[tool.t], a = act; act = null;
-  if (!cancel && d) { if (d.line && d.ground) { let ok = 0; for (const [i, j] of a.cells) { if (setGround(tool.t, i, j)) ok++; } if (ok) { a.n += ok; snd(240); } } else if (!d.ground && !a.n) { const mv = tool.move, p = groundPt(e.clientX, e.clientY); if (p) { showGhost(p); if (place() && !mv) a.n++; } } }
+  if (!cancel && d) { if (d.line && d.ground) { let ok = 0; if (wavy) trimHooks(a.cells); for (const [i, j] of a.cells) { if (setGround(tool.t, i, j)) ok++; } if (ok) { a.n += ok; snd(240); clearCurve(a.cells); } } else if (!d.ground && !a.n) { const mv = tool.move, p = groundPt(e.clientX, e.clientY); if (p) { showGhost(p); if (place() && !mv) a.n++; } } }
   showCells([]); if (a.n) changed(); else pending = null; if (a.touch) showGhost(null);
 }
 
 // ---------- Zeiger ----------
-const ptr = new Map(); let drag = null, pinch = null;
+let ptrTouch = false; const ptr = new Map(); let drag = null, pinch = null;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
-  document.activeElement?.blur?.(); closePops(); try { canvas.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); audioOn();
+  document.activeElement?.blur?.(); closePops(); ptrTouch = e.pointerType === 'touch'; try { canvas.setPointerCapture(e.pointerId); } catch { } ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); audioOn();
   if (phase === 'title') return;
   if (ptr.size === 2) { toolUp(e, true); drag = null; pinch = pinchState(); return; } if (ptr.size > 2) return;
   if (phase === 'walk') { drag = { k: 'look', x: e.clientX, y: e.clientY }; return; }
   const k = e.button === 2 || (e.button === 0 && e.ctrlKey) ? 'rot' : e.button === 1 || !tool ? 'pan' : 'tool';
   if (k === 'tool') toolDown(e); drag = { k, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, g: groundPt(e.clientX, e.clientY) };
 });
+// Übersicht: rückt die Kamera so, dass das ganze Bauland zwischen Kopfzeile und Leiste passt
+let maxDist = 620, before = null; const fitCam = new THREE.PerspectiveCamera();
+function fitView(yaw) {
+  const top = $('topbar').getBoundingClientRect().bottom + 8, bot = $('tray').getBoundingClientRect().top - 8, H = innerHeight, W = innerWidth, v = { x: 0, z: 0, yaw, pitch: 1.15, dist: 300 };
+  const box = () => { const cp = Math.cos(v.pitch); fitCam.fov = camera.fov; fitCam.aspect = W / H; fitCam.updateProjectionMatrix(); fitCam.position.set(v.x + Math.sin(yaw) * cp * v.dist, 1.5 + Math.sin(v.pitch) * v.dist, v.z + Math.cos(yaw) * cp * v.dist); fitCam.lookAt(v.x, 1.5, v.z); fitCam.updateMatrixWorld(); const X = [], Y = []; for (const a of [-HALF, HALF]) for (const b of [-HALF, HALF]) { _v.set(a, 0, b).project(fitCam); X.push((_v.x + 1) / 2 * W); Y.push((1 - _v.y) / 2 * H); } return [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)]; };
+  for (let n = 0; n < 12; n++) { let b = box(); v.dist = Math.min(1500, v.dist * Math.max((b[1] - b[0]) / (W - 24), (b[3] - b[2]) / Math.max(120, bot - top))); b = box(); const dy = (b[2] + b[3]) / 2 - (top + bot) / 2, m = 2 * v.dist * Math.tan(camera.fov * Math.PI / 360) / H; v.x += Math.sin(yaw) * dy * m; v.z += Math.cos(yaw) * dy * m; }
+  return v;
+}
+function zoomLimit() { maxDist = Math.min(1700, Math.max(620, fitView(0).dist * 1.2)); }
+function overview() {
+  if (before) { Object.assign(goalV, before); before = null; return; }
+  before = { ...goalV }; zoomLimit(); Object.assign(goalV, fitView(Math.round(goalV.yaw / (Math.PI / 2)) * Math.PI / 2)); clampV();
+}
 const pinchState = () => { const [a, b] = [...ptr.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 function panPx(dx, dy) { const s = goalV.dist * .0016 * 620 / innerHeight * 1.05, c = Math.cos(goalV.yaw), n = Math.sin(goalV.yaw), fy = dy / Math.max(.45, Math.sin(goalV.pitch)); goalV.x -= (dx * c + fy * n) * s; goalV.z -= (-dx * n + fy * c) * s; clampV(); }
-function clampV() { goalV.x = Math.max(-HALF, Math.min(HALF, goalV.x)); goalV.z = Math.max(-HALF, Math.min(HALF, goalV.z)); goalV.dist = Math.max(14, Math.min(620, goalV.dist)); goalV.pitch = Math.max(.12, Math.min(1.5, goalV.pitch)); }
+function clampV() { if (before && goalV.dist < maxDist * .55) before = null;  goalV.x = Math.max(-HALF, Math.min(HALF, goalV.x)); goalV.z = Math.max(-HALF, Math.min(HALF, goalV.z)); goalV.dist = Math.max(14, Math.min(maxDist, goalV.dist)); goalV.pitch = Math.max(.12, Math.min(1.5, goalV.pitch)); }
 addEventListener('pointermove', e => {
   const q = ptr.get(e.pointerId); if (!q) { if (e.target === canvas && tool && phase === 'play') toolMove(e); return; } q.x = e.clientX; q.y = e.clientY; if (pinch && ptr.size >= 2) { const n = pinchState(); goalV.dist *= pinch.d / Math.max(20, n.d); goalV.yaw += Math.atan2(Math.sin(n.a - pinch.a), Math.cos(n.a - pinch.a)); panPx(n.x - pinch.x, n.y - pinch.y); if (Math.abs(n.d - pinch.d) < 1.5) goalV.pitch += (n.y - pinch.y) * .002; pinch = n; clampV(); return; }
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
@@ -115,7 +138,7 @@ addEventListener('pointermove', e => {
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => {
   if (!ptr.delete(e.pointerId)) return; if (pinch) { if (ptr.size < 2) pinch = null; drag = null; return; } if (!drag) return; const d = drag; drag = null; if (d.k === 'tool') toolUp(e, t === 'pointercancel'); else if (d.k === 'pan' && t === 'pointerup' && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 7 && e.button === 0) clickAt(e.clientX, e.clientY);
 });
-function clickAt(x, y) { let best = null, bd = 20; for (const p of peds) { _v.set(p.x, .95, p.z).project(camera); if (_v.z > 1) continue; const d = Math.hypot((_v.x + 1) / 2 * innerWidth - x, (1 - _v.y) / 2 * innerHeight - y); if (d < bd) { bd = d; best = p; } } if (best && view.dist < 170) { sayPed(best); return; } talk = null; const o = objAt(x, y); select(o || null); if (o) snd(500, .04); }
+function clickAt(x, y) { let best = null, bd = ptrTouch ? 40 : 26; for (const p of peds) { _v.set(p.x, .95, p.z).project(camera); if (_v.z > 1) continue; const d = Math.hypot((_v.x + 1) / 2 * innerWidth - x, (1 - _v.y) / 2 * innerHeight - y); if (d < bd) { bd = d; best = p; } } if (best && view.dist < 300) { sayPed(best); return; } talk = null; const o = objAt(x, y); select(o || null); if (o) snd(500, .04); }
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (phase !== 'play') return; const b = groundPt(e.clientX, e.clientY), k = Math.exp(Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 20 : 1))) * .0016), old = goalV.dist; goalV.dist *= k; clampV(); if (b) { const f = 1 - goalV.dist / old; goalV.x += (b.x - goalV.x) * f; goalV.z += (b.z - goalV.z) * f; clampV(); } }, { passive: false });
 
 const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && document.activeElement.type !== 'range';
