@@ -7,7 +7,7 @@ Ein 3D-Städtebauspiel für den Browser.
 ## So läuft eine Runde
 
 1. Name, Landschaft und Ziel wählen.
-2. Auf dem Blatt Papier zeichnen, schreiben und alle Teile aus dem Katalog als Bildchen aufkleben (Finger, Stift oder Maus), dann **Fertig**.
+2. Auf dem Blatt Papier zeichnen, schreiben und alle Teile aus dem Katalog als Bildchen aufkleben (Finger, Stift oder Maus), dann **Fertig**. Aus der Skizze wird die Startstadt.
 3. Bauen, ganz ohne Kosten. Die Skizze hängt klein oben rechts und lässt sich auf den Boden legen.
 4. Zuschauen, wie Leute einziehen. Das verdiente Geld steht unten links.
 5. **Runde beenden**, dann die Stadt verkaufen (der Erlös kommt ins Sparschwein), neu starten oder aufhören.
@@ -23,6 +23,7 @@ Ein 3D-Städtebauspiel für den Browser.
 | `js/inside.js` | Räume, Möbel und Leute in den Gebäuden |
 | `js/drive.js` | selbst Auto fahren |
 | `js/trains.js` | Schienen, Züge, Mitfahren |
+| `js/plan.js` | macht aus der Skizze die Startstadt |
 | `js/helper.js` | Bau-Helfer: Aufträge verstehen und bauen |
 | `js/sim.js` | Verkehr, Bewohner, Geld, Himmel und Wetter |
 | `js/sketch.js` | Blatt Papier |

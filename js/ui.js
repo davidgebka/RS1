@@ -44,7 +44,7 @@ function toTitle(sold) { if (sold) { phase = 'title'; try { localStorage.removeI
 // ---------- Papier ----------
 let firstPaper = false;
 function openPaper(first) { firstPaper = first; landPaper(); sundo.length = 0; active.clear(); wipe = false; setPhase('paper'); pensDraw(); $('paperdone').textContent = first ? 'Fertig' : 'Zurück zur Stadt'; sheetRender(); }
-$('paperdone').onclick = () => { setPhase('play'); saveSoon(); if (firstPaper) { cat = 'boden'; setTool({ t: 'strasse' }); toast('Zieh zuerst eine Straße. Häuser kommen dann direkt daneben.'); } };
+$('paperdone').onclick = () => { setPhase('play'); saveSoon(); if (firstPaper && !startFromSketch()) { cat = 'boden'; setTool({ t: 'strasse' }); if (!S.sketch.length) toast('Zieh zuerst eine Straße. Häuser kommen dann direkt daneben.'); } };
 $('miniopen').onclick = () => openPaper(false); $('lay').onclick = () => { if (!S.sketch.length) return openPaper(false); layOn = !layOn; layRender(); };
 
 // ---------- Kopfzeile ----------

@@ -37,7 +37,7 @@ function sheetRender() {
   const r = sheetC.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (!r.width) return; const W = Math.round(r.width * d), H = Math.round(r.height * d);
   if (sheetC.width !== W || sheetC.height !== H) { sheetC.width = baseC.width = W; sheetC.height = baseC.height = H; } sv = { cx: W / 2, cy: H / 2, M: Math.min(W, H) * .95, d };
   sheetDraw(baseX, W, H, sv.cx, sv.cy, sv.M, true, new Set([...active.values()].map(a => a.s)));
-  if (!S.sketch.length) { const lines = ['Zeichne und schreibe auf,', 'wie deine Stadt werden soll.', 'Das Quadrat ist dein Bauland.'], z = Math.min(34 * d, W / 15); baseX.font = `600 ${z}px Barlow, Arial, sans-serif`; baseX.textAlign = 'center'; baseX.textBaseline = 'middle'; baseX.fillStyle = '#4b5258'; lines.forEach((t, i) => baseX.fillText(t, W / 2, H / 2 + (i - 1) * z * 1.35)); }
+  if (!S.sketch.length) { const lines = ['Zeichne, wie deine Stadt werden soll.', 'Daraus wird dann deine Startstadt.', 'Das Quadrat ist dein Bauland.'], z = Math.min(34 * d, W / 15); baseX.font = `600 ${z}px Barlow, Arial, sans-serif`; baseX.textAlign = 'center'; baseX.textBaseline = 'middle'; baseX.fillStyle = '#4b5258'; lines.forEach((t, i) => baseX.fillText(t, W / 2, H / 2 + (i - 1) * z * 1.35)); }
   sheetPaint();
 }
 function sheetPaint() { paintQ = false; sheetX.drawImage(baseC, 0, 0); sheetX.lineCap = sheetX.lineJoin = 'round'; for (const a of active.values()) if (a.s) drawOne(sheetX, a.s, sv.cx, sv.cy, sv.M, true); }

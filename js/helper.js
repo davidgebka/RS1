@@ -30,14 +30,14 @@ function findPath(from, goal, v, avoid) {
 const roadTiles = () => { const o = []; for (let k = 0; k < N * N; k++) if (S.r[k] === 1 || S.r[k] === 4) o.push([k % N, Math.floor(k / N)]); return o; };
 
 // ---------- Straßen ----------
-function linkBuildings(max = 12) { // Gebäude ohne Straße anschließen
+function linkBuildings(max = 12, paths) { // Gebäude ohne Straße anschließen
   let n = 0; for (const o of S.objs.filter(o => DEF[o.t].lot && o.t !== 'bahnsteig').sort((a, b) => near(toTile(a.x), toTile(a.z)) - near(toTile(b.x), toTile(b.z)))) {
-    if (n >= max) break; const ring = [], own = tilesOf(o); let has = false; for (const [i, j] of own) for (let d = 0; d < 4; d++) { const a = i + DX[d], b = j + DZ[d]; if (roadAt(a, b)) has = true; if (freeTile(a, b)) ring.push([a, b]); } if (has || !ring.length) continue;
+    if (n >= max) break; if (paths && connected(o)) continue; const ring = [], own = tilesOf(o); let has = false; for (const [i, j] of own) for (let d = 0; d < 4; d++) { const a = i + DX[d], b = j + DZ[d]; if (roadAt(a, b)) has = true; if (freeTile(a, b)) ring.push([a, b]); } if (has || !ring.length) continue;
     if (!roadTiles().length) block(); const p = findPath(ring, roadAt, 1); if (p && layGround('strasse', p)) n++; } return n;
 }
-function joinRoads() { // getrennte Straßennetze verbinden
+function joinRoads(max = 1e9) { // getrennte Straßennetze verbinden
   let n = 0; for (let t = 0; t < 4; t++) { const all = roadTiles(); if (all.length < 2) break; const id = new Map(), sets = []; for (const [i, j] of all) { if (id.has(idx(i, j))) continue; const s = [], q = [[i, j]]; id.set(idx(i, j), sets.length); while (q.length) { const [a, b] = q.pop(); s.push([a, b]); for (let d = 0; d < 4; d++) { const x = a + DX[d], y = b + DZ[d]; if (roadAt(x, y) && !id.has(idx(x, y))) { id.set(idx(x, y), sets.length); q.push([x, y]); } } } sets.push(s); }
-    if (sets.length < 2) break; sets.sort((a, b) => b.length - a.length); const big = new Set(sets[0].map(([i, j]) => idx(i, j))), p = findPath(sets[1], (i, j) => big.has(idx(i, j)), 1); if (!p || !layGround('strasse', p)) break; n++; } return n;
+    if (sets.length < 2) break; sets.sort((a, b) => b.length - a.length); const big = new Set(sets[0].map(([i, j]) => idx(i, j))), go = i => big.has(idx(...i)); let p = null; for (const s of sets.slice(1)) { p = findPath(s, (i, j) => go([i, j]), 1); if (p && p.length <= max) break; p = null; } if (!p || !layGround('strasse', p)) break; n++; } return n;
 }
 function block() { // neuer Straßenblock, möglichst an vorhandene Straßen angelehnt
   const any = roadTiles().length > 0; let best = null, bs = 1e9;
@@ -99,7 +99,7 @@ function doAll() { linkBuildings(); joinRoads(); if (roadTiles().length < 12) bl
 // ---------- Verstehen ----------
 const JOBS = {
   strasse: ['Straßen', n => doRoads(n), /^(auto|haupt|neben)?strasse(?!nla)|^autobahn|^kreuzung/], haeuser: ['Häuser', n => doHomes(n || 6), /^hauser|^haus|^wohnung|^wohnhaus|^wohnhauser|^zuhause|^einwohner|^leute$/], laeden: ['Läden', n => doShops(n || 3), /^laden|^geschaft|^shop|^einkauf/], gruen: ['Bäume', n => doTrees(n || 20), /^baum|^grun|^natur|^blumen$|^pflanze|^schoner|^hubsch/], wald: ['', n => doWood(n > 6 ? n : 45), /^wald|^walder/], licht: ['Laternen', n => doLamps(n || 16), /^laterne|^licht|^lampe|^strassenlaterne|^strassenlampe|^beleucht/], bus: ['Buslinie', n => doBus(n || 4), /^busse?$|^buslinie|^bushaltestelle|^haltestelle|^busstation/], bahn: ['Bahnstrecke', () => doRail(), /^bahn$|^bahnstrecke|^bahnlinie|^eisenbahn|^zug$|^zuge|^s$|^sbahn|^schiene|^gleis/],
-  fehlt: ['Was fehlt?', n => { if (!doNeeds(n || 3)) BH.said.push(stats.pop ? 'Den Leuten fehlt gerade nichts.' : 'Noch wohnt hier niemand. Sag mir zum Beispiel: Bau ein paar Häuser.'); }, /^fehl|^wunsch|^wunsche|^brauch|^arbeit$|^arbeitsplatz|^jobs?$/], alles: ['Mach alles', () => doAll(), /^alles|^stadt$|^uberrasch|^weiter$|^irgendwas|^irgendetwas/]
+  fehlt: ['Was fehlt?', n => { if (!doNeeds(n || 3)) BH.said.push(stats.pop ? 'Den Leuten fehlt gerade nichts.' : 'Noch wohnt hier niemand. Sag mir zum Beispiel: Bau ein paar Häuser.'); }, /^fehl|^wunsch|^wunsche|^brauch|^arbeit$|^arbeitsplatz|^jobs?$/], skizze: ['Aus der Skizze', () => buildSketch(), /^skizze|^zeichnung|^gezeichnet|^gemalt|^plan$/], alles: ['Mach alles', () => doAll(), /^alles|^stadt$|^uberrasch|^weiter$|^irgendwas|^irgendetwas/]
 };
 const ALIAS = { backer: 'baecker', eiscafe: 'eis', eisladen: 'eis', museen: 'museum', arzt: 'arzt', arzte: 'arzt', wolkenkratzer: 'hochhaus', buro: 'buero', buros: 'buero', hof: 'bauernhof', bibliotheken: 'bibliothek', fussballfeld: 'fussball', schwimmbad: 'freibad', kita: 'kita', park: 'park', parks: 'park', windmuhle: 'windrad', kuhe: 'kuh', kindergarten: 'kita', einfamilienhauser: 'haus', bahnhof: 'bahnhof', bahnhofe: 'bahnhof', boot: 'boot', boote: 'boot', schiff: 'segelboot', baustelle: null };
 const NUM = { ein: 1, eine: 1, einen: 1, einem: 1, zwei: 2, drei: 3, vier: 4, funf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwolf: 12, zwanzig: 20, dreissig: 30, funfzig: 50, hundert: 100, paar: 4, einige: 4, viele: 12, mehrere: 4 };
