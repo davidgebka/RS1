@@ -160,6 +160,7 @@ const deco = (cat, id, name, cost, b, o = {}) => add(cat, id, name, { cost, b, .
 // Boden
 add('boden', 'strasse', 'Straße', { ground: ['r', 1], cost: 600, line: 1 });
 add('boden', 'weg', 'Fußweg', { ground: ['r', 2], cost: 150, line: 1 });
+add('boden', 'schiene', 'Schiene', { ground: ['r', 3], cost: 800, line: 1 });
 add('boden', 'platz', 'Pflaster', { ground: ['g', 4], cost: 250 });
 add('boden', 'gras', 'Rasen', { ground: ['g', 0], cost: 20 });
 add('boden', 'wiese', 'Blumenwiese', { ground: ['g', 1], cost: 60 });
@@ -256,6 +257,10 @@ deco('strasse', 'briefkasten', 'Briefkasten', 120, G => { G.box(0, 0, 0, .1, .8,
 deco('strasse', 'hydrant', 'Hydrant', 150, (G, c) => { G.cyl(0, 0, 0, .18, .75, c); G.ball(0, .75, 0, .18, c); G.box(0, .42, 0, .55, .15, .15, c); }, { c: '#c8322d' });
 deco('strasse', 'telefon', 'Telefonzelle', 900, (G, c) => { for (const x of [-.45, .45]) for (const z of [-.45, .45]) G.box(x, 0, z, .1, 2.4, .1, c); G.box(0, 2.3, 0, 1.05, .3, 1.05, c); G.box(0, 0, 0, 1, .15, 1, c); for (let i = 0; i < 4; i++) G.at(0, 0, 0, i * Math.PI / 2, g => { g.pane(0, .2, .44, .8, 2.1, '#9cb8c0', 1); g.box(0, .9, .45, .8, .05, .04, c); g.box(0, 1.5, .45, .8, .05, .04, c); }); }, { c: '#c8322d' });
 deco('strasse', 'haltestelle', 'Bushaltestelle', 2500, (G, c) => { for (const x of [-1.8, 1.8]) G.box(x, 0, -.6, .1, 2.4, .1, IRON); G.box(0, 2.4, 0, 4.1, .12, 1.7, c); G.pane(0, .4, -.55, 3.5, 1.8, '#9cc0c8', 1); G.box(0, .45, -.3, 2.6, .07, .4, WOOD); G.box(2.5, 0, .5, .07, 2.8, .07, IRON); G.at(2.5, 2.6, .5, 0, g => { g.cyl(0, 0, 0, .35, .06, '#f7c600', 0, .35, 16); g.cyl(0, .02, 0, .27, .06, '#1f7a3d', 0, .27, 16); }, Math.PI / 2); }, { c: '#4b4f57', need: { spass: 5 } });
+platz('strasse', 'bahnsteig', 'Bahnsteig', [3, 1], 12000, (G, c) => {
+  G.box(0, 0, .6, 23.4, .75, 6.4, '#bdb7ab', 6); G.flat(0, .76, 3.3, 23.4, .3, '#f4f2ec', 6); for (const x of [-8, -2.7, 2.7, 8]) G.box(x, .75, -.6, .16, 3, .16, IRON); G.box(0, 3.75, -.2, 19, .16, 4, c); G.box(0, 3.6, -.2, 18, .1, .3, '#fff6d8', 1);
+  for (const x of [-5.4, 5.4]) G.at(x, .75, -.9, 0, g => DEF.bank.b(g, WOOD)); for (const x of [-10.6, 10.6]) G.at(x, .75, -.4, 0, g => DEF.laterne2.b(g, IRON)); for (const x of [-1.1, 1.1]) G.box(x, .75, -1.4, .08, 1.9, .08, '#9aa0a6'); G.box(0, 1.9, -1.4, 2.6, .8, .06, '#1f5f8b'); G.box(-11.9, 0, .6, .6, .35, 3, '#bdb7ab', 6); G.box(11.9, 0, .6, .6, .35, 3, '#bdb7ab', 6);
+}, { c: '#4b4f57', rail: 1, need: { spass: 40 }, txt: 'Bahnhof', label: { y: 1.94, z: -1.36, w: 2.5, h: .72, bg: '#1f5f8b', fg: '#ffffff' } });
 deco('strasse', 'schild', 'Schild mit Text', 100, G => { for (const x of [-1, 1]) G.box(x, 0, 0, .08, 1.9, .08, '#9aa0a6'); G.box(0, 1.15, 0, 2.5, .85, .06, '#f7c600'); }, { txt: 'Willkommen', label: { y: 1.18, z: .04, w: 2.4, h: .78, bg: '#ffcc00', fg: '#141414', both: 1 } });
 deco('strasse', 'stop', 'Stoppschild', 90, G => { G.box(0, 0, 0, .07, 2.6, .07, '#9aa0a6'); G.at(0, 2.5, .05, 0, g => { g.cyl(0, 0, 0, .46, .04, '#fff', 0, .46, 8); g.cyl(0, .02, 0, .41, .04, '#c8101a', 0, .41, 8); }, Math.PI / 2); G.box(0, 2.45, .1, .55, .1, .02, '#fff'); });
 deco('strasse', 'litfass', 'Litfaßsäule', 800, G => { G.cyl(0, 0, 0, .75, .3, '#8a8f96', 0, .75, 16); G.cyl(0, .3, 0, .65, 2.6, '#f3ead8', 0, .65, 16); G.cyl(0, 2.9, 0, .85, .5, '#2f6b4f', 0, .1, 16); for (let i = 0; i < 6; i++) G.at(0, 0, 0, i * Math.PI / 3, g => g.box(0, .7 + (i % 2) * .9, .62, .6, .85, .06, COLS[i])); });

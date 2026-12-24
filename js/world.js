@@ -7,12 +7,12 @@ const LEVELS = {
   gross: { name: 'Großstadt', goal: 2000 },
   frei: { name: 'Ohne Ziel', goal: 0 }
 };
-const S = { name: 'Neustadt', level: 'dorf', land: 'fluss', g: new Uint8Array(N * N), r: new Uint8Array(N * N), objs: [], earned: 0, sec: 0, tod: 10, season: 1, weather: 'klar', sketch: [], goalSeen: false };
+const S = { name: 'Neustadt', level: 'dorf', land: 'fluss', g: new Uint8Array(N * N), r: new Uint8Array(N * N), objs: [], earned: 0, sec: 0, tod: 10, season: 1, weather: 'klar', sketch: [], goalSeen: false, zuege: ['sbahn', 'zug', 'dampf'] };
 let nextId = 1;
 const idx = (i, j) => j * N + i, inMap = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
 const toTile = v => Math.floor((v + HALF) / T), toPos = i => (i + .5) * T - HALF;
-const roadAt = (i, j) => inMap(i, j) && S.r[idx(i, j)] === 1;
-const walkAt = (i, j) => inMap(i, j) && (S.r[idx(i, j)] > 0 || S.g[idx(i, j)] === 4) && !occ[idx(i, j)];
+const roadAt = (i, j) => inMap(i, j) && (S.r[idx(i, j)] === 1 || S.r[idx(i, j)] === 4);
+const walkAt = (i, j) => inMap(i, j) && ((S.r[idx(i, j)] > 0 && S.r[idx(i, j)] !== 3) || S.g[idx(i, j)] === 4) && !occ[idx(i, j)];
 const isWater = (i, j) => inMap(i, j) && S.g[idx(i, j)] === 5;
 
 // ---------- Szene ----------
@@ -55,8 +55,8 @@ const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vect
 function groundY(x, z) {
   const i = toTile(x), j = toTile(z); if (!inMap(i, j)) return 0;
   const k = idx(i, j), cd = curveDist(x, z, 1); if (cd < 2.55) return .075; if (cd < 4) return .16; if (bent[k]) return S.g[k] === 4 ? .06 : curveDist(x, z, 2) < 1.6 ? .06 : 0;
-  if (S.r[k] === 1) { const lx = Math.abs(x - toPos(i)), lz = Math.abs(z - toPos(j)); let side = 0; const s = [lz > 2.5 && z < toPos(j), lx > 2.5 && x > toPos(i), lz > 2.5 && z > toPos(j), lx > 2.5 && x < toPos(i)]; for (let d = 0; d < 4; d++) if (s[d] && !roadAt(i + DX[d], j + DZ[d])) side = 1; if (lx > 2.5 && lz > 2.5) side = 1; return side ? .16 : .04; }
-  if (S.r[k] === 2) return .06;
+  if (S.r[k] === 1 || S.r[k] === 4) { const lx = Math.abs(x - toPos(i)), lz = Math.abs(z - toPos(j)); let side = 0; const s = [lz > 2.5 && z < toPos(j), lx > 2.5 && x > toPos(i), lz > 2.5 && z > toPos(j), lx > 2.5 && x < toPos(i)]; for (let d = 0; d < 4; d++) if (s[d] && !roadAt(i + DX[d], j + DZ[d])) side = 1; if (lx > 2.5 && lz > 2.5) side = 1; return side ? .16 : .04; }
+  if (S.r[k] === 2 || S.r[k] === 3) return .06;
   return S.g[k] === 5 ? -.7 : S.g[k] === 4 ? .06 : 0;
 }
 function matrixOf(o, out, whole) {
@@ -122,7 +122,7 @@ function snapLot(o) { const [w, d] = lotOf(o); o.x = (Math.round((o.x + HALF) / 
 function blocked(o) {
   const d = DEF[o.t];
   if (d.lot) {
-    for (const [i, j] of tilesOf(o)) { if (!inMap(i, j)) return 'Hier endet das Gelände.'; const k = idx(i, j); if (occ[k] && occ[k] !== o.id) return 'Hier steht schon etwas.'; if (S.r[k]) return 'Hier liegt ein Weg oder eine Straße.'; if (S.g[k] === 5) return 'Auf Wasser kann man das nicht bauen.'; }
+    for (const [i, j] of tilesOf(o)) { if (!inMap(i, j)) return 'Hier endet das Gelände.'; const k = idx(i, j); if (occ[k] && occ[k] !== o.id) return 'Hier steht schon etwas.'; if (S.r[k]) return S.r[k] > 2 ? 'Hier liegen Schienen.' : 'Hier liegt ein Weg oder eine Straße.'; if (S.g[k] === 5) return 'Auf Wasser kann man das nicht bauen.'; }
     return '';
   }
   const i = toTile(o.x), j = toTile(o.z); if (!inMap(i, j)) return 'Hier endet das Gelände.';
@@ -168,7 +168,7 @@ function drawTile(G, i, j) {
       const land = DX.map((dx, d) => { const q = at(dx, DZ[d]); return q !== 5 && q !== -1; });
       for (let d = 0; d < 4; d++) if (land[d]) G.at(0, 0, 0, Math.PI - d * Math.PI / 2, () => { G.poly([[h, 0, h], [-h, 0, h], [-h, -.95, h - 1.5], [h, -.95, h - 1.5]], '#d9c891'); G.poly([[h, -.95, h - 1.5], [-h, -.95, h - 1.5], [-h, -2.3, h - 2.6], [h, -2.3, h - 2.6]], '#a89b6c'); });
       for (let d = 0; d < 4; d++) if (land[d] && land[(d + 1) % 4]) { const e = (d + 1) % 4, q = land[(d + 2) % 4] || land[(d + 3) % 4] ? 4 : 7.9, c = at(DX[d], DZ[d]) === 2 && at(DX[e], DZ[e]) === 2 ? '#e3d3a0' : grassAt(x, z); G.at(0, 0, 0, -d * Math.PI / 2, () => { G.poly([[h, .005, -h], [h - q, .005, -h], [h, .005, -h + q]], c); G.poly([[h - q, 0, -h], [h - q - 1.4, -1.5, -h + 1.4], [h - 1.4, -1.5, -h + q + 1.4], [h, 0, -h + q]], '#d9c891'); }); }
-      if (r) { const c = r === 1 ? '#a9a49a' : WOOD; G.box(0, -.55, 0, T, .54, T, c); for (const q of [-2.8, 2.8]) for (const w of [-2.8, 2.8]) G.cyl(q, -2.3, w, .35, 1.8, c); for (let d = 0; d < 4; d++) if (!(inMap(i + DX[d], j + DZ[d]) && S.r[idx(i + DX[d], j + DZ[d])])) G.at(0, 0, 0, Math.PI - d * Math.PI / 2, () => { G.box(0, .9, h - .12, T, .1, .12, IRON); for (let q = 0; q < 6; q++) G.box(-h + .5 + q * 1.4, 0, h - .12, .1, .95, .1, IRON); }); }
+      if (r && !bent[k]) { const c = r !== 2 ? '#a9a49a' : WOOD; G.box(0, -.55, 0, T, .54, T, c); for (const q of [-2.8, 2.8]) for (const w of [-2.8, 2.8]) G.cyl(q, -2.3, w, .35, 1.8, c); for (let d = 0; d < 4; d++) if (!(inMap(i + DX[d], j + DZ[d]) && S.r[idx(i + DX[d], j + DZ[d])])) G.at(0, 0, 0, Math.PI - d * Math.PI / 2, () => { G.box(0, .9, h - .12, T, .1, .12, IRON); for (let q = 0; q < 6; q++) G.box(-h + .5 + q * 1.4, 0, h - .12, .1, .95, .1, IRON); }); }
     } else if (g === 4) { for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) G.flat(-3 + a * 2, .05, -3 + b * 2, 2, 2, (a + b + i * 0) % 2 ? '#cfc6b8' : '#c4baab', 6); }
     else if (g === 3) { for (let a = 0; a < 5; a++) { G.box(0, 0, -3.2 + a * 1.6, T, .16, .8, '#7a5638', 6); G.flat(0, .01, -2.4 + a * 1.6, T, .8, '#694a30', 6); for (let b = 0; b < 9; b++) G.cyl(-3.6 + b * .9, .14, -3.2 + a * 1.6, .16, .35 + R() * .25, '#6f9c3a', 0, .28, 5); } }
     else if (g === 2) { G.flat(0, 0, 0, T, T, '#e3d3a0'); const L = DX.map((dx, d) => { const q = at(dx, DZ[d]); return q === 0 || q === 1; }); for (let d = 0; d < 4; d++) if (L[d] && L[(d + 1) % 4] && !L[(d + 2) % 4] && !L[(d + 3) % 4]) G.at(0, 0, 0, -d * Math.PI / 2, () => G.poly([[h, .008, -h], [-h, .008, -h], [h, .008, h]], grassAt(x, z))); }
@@ -178,10 +178,11 @@ function drawTile(G, i, j) {
     }
     if (bent[k]) drawCurve(G, i, j);
     if (r === 2 && !bent[k]) {
-      const con = d => { const a = i + DX[d], b = j + DZ[d]; return inMap(a, b) && (S.r[idx(a, b)] || S.g[idx(a, b)] === 4); }, c = g === 5 ? '#a5794f' : '#d8cbb0';
+      const con = d => { const a = i + DX[d], b = j + DZ[d]; return inMap(a, b) && ((S.r[idx(a, b)] && S.r[idx(a, b)] !== 3) || S.g[idx(a, b)] === 4); }, c = g === 5 ? '#a5794f' : '#d8cbb0';
       if (g !== 4) { G.cyl(0, 0, 0, 1.6, .05, c, 6, 1.6, 12); for (let d = 0; d < 4; d++) if (con(d)) G.at(0, 0, 0, Math.PI - d * Math.PI / 2, () => G.flat(0, .05, h / 2, 3.2, h, c, 6)); }
     }
-    if (r === 1 && !bent[k]) {
+    if (r > 2) drawRails(G, i, j);
+    if ((r === 1 || r === 4) && !bent[k]) {
       const a = [0, 1, 2, 3].map(d => roadAt(i + DX[d], j + DZ[d])), n = a.filter(Boolean).length, side = '#bdb7ab', kerb = '#dedad0';
       G.flat(0, .03, 0, T, T, '#55585d', 6);
       for (let d = 0; d < 4; d++) G.at(0, 0, 0, Math.PI - d * Math.PI / 2, () => { // lokale +z-Seite zeigt in Richtung d
@@ -266,7 +267,7 @@ function clearAll() { for (const o of S.objs.slice()) removeObj(o); S.objs = [];
 const enc = a => { let s = ''; for (let i = 0; i < a.length;) { let n = 1; while (n < 99 && a[i + n] === a[i]) n++; s += 'abcdefg'[a[i]] + (n > 1 ? n : ''); i += n; } return s; };
 const dec = (s, out, max) => { let p = 0; for (const m of String(s).matchAll(/([a-g])(\d*)/g)) { const v = Math.min(max, m[1].charCodeAt(0) - 97); for (let n = +m[2] || 1; n-- && p < out.length;) out[p++] = v; } };
 const packObj = o => [o.id, o.t, Math.round(o.x * 100) / 100, Math.round(o.z * 100) / 100, Math.round(o.a * 1000) / 1000, o.p, o.n || 0, o.free || 0];
-function save() { return { v: 1, name: S.name, level: S.level, land: S.land, g: enc(S.g), r: enc(S.r), objs: S.objs.map(packObj), earned: S.earned, sec: Math.round(S.sec), tod: S.tod, season: S.season, weather: S.weather, sketch: S.sketch, goalSeen: S.goalSeen }; }
+function save() { return { v: 1, name: S.name, level: S.level, land: S.land, g: enc(S.g), r: enc(S.r), objs: S.objs.map(packObj), earned: S.earned, sec: Math.round(S.sec), tod: S.tod, season: S.season, weather: S.weather, sketch: S.sketch, goalSeen: S.goalSeen, zuege: S.zuege }; }
 const isCol = c => /^#[0-9a-f]{6}$/i.test(c), num = (v, a, b, d) => Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d;
 // nimmt nur bekannte Werte an, damit auch fremde Stadt-Codes nichts kaputt machen
 function cleanP(t, p) {
@@ -279,7 +280,7 @@ function cleanP(t, p) {
 function loadObjs(list) { for (const q of list) { if (!Array.isArray(q) || !Object.hasOwn(DEF, q[1]) || DEF[q[1]].ground) continue; const o = { id: num(q[0], 1, 1e9, 0) | 0, t: q[1], x: num(q[2], -HALF, HALF, 0), z: num(q[3], -HALF, HALF, 0), a: num(q[4], -100, 100, 0), p: cleanP(q[1], q[5]) }; if (q[7]) o.free = 1; if (DEF[o.t].lot) { snapLot(o); if (blocked(o)) continue; } if (byId.has(o.id)) o.id = 0; o.n = DEF[o.t].pop ? num(q[6], 0, popOf(o), 0) : 0; addObj(o); } }
 function load(d) {
   clearAll(); S.name = String(d.name || 'Neustadt').slice(0, 24); S.level = Object.hasOwn(LEVELS, d.level) ? d.level : 'frei'; S.land = String(d.land || 'wiese');
-  dec(d.g, S.g, 5); dec(d.r, S.r, 2); S.earned = num(d.earned, 0, 1e12, 0); S.sec = num(d.sec, 0, 1e9, 0); S.tod = num(d.tod, 0, 24, 10); S.season = num(d.season, 0, 3, 1) | 0; S.weather = ['klar', 'regen', 'schnee'].includes(d.weather) ? d.weather : 'klar'; S.goalSeen = !!d.goalSeen;
+  dec(d.g, S.g, 5); dec(d.r, S.r, 4); S.zuege = Array.isArray(d.zuege) ? d.zuege.filter(z => Object.hasOwn(ZUEGE, z)) : []; if (!S.zuege.length) S.zuege = Object.keys(ZUEGE); S.earned = num(d.earned, 0, 1e12, 0); S.sec = num(d.sec, 0, 1e9, 0); S.tod = num(d.tod, 0, 24, 10); S.season = num(d.season, 0, 3, 1) | 0; S.weather = ['klar', 'regen', 'schnee'].includes(d.weather) ? d.weather : 'klar'; S.goalSeen = !!d.goalSeen;
   S.sketch = Array.isArray(d.sketch) ? d.sketch.filter(s => s && Array.isArray(s.p) && s.p.length > 1 && (isCol(s.c) || (Object.hasOwn(DEF, s.t) && !DEF[s.t].ground))).slice(0, 20000).map(s => { const p = s.p.map(v => num(v, -5, 5, 0)); return s.t ? { t: s.t, p: p.slice(0, 2) } : { c: s.c, w: num(s.w, .001, .1, .006), p }; }) : [];
   loadObjs(Array.isArray(d.objs) ? d.objs.slice(0, 12000) : []); groundAll();
 }

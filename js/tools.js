@@ -32,7 +32,7 @@ let gh = null;
 // Vorderseite zur Straße (oder zum Weg) drehen, solange nicht von Hand gedreht wurde
 function faceRoad(o) {
   let best = o.a, most = 0;
-  for (const v of [1, 2]) { if (most) break; for (let r = 0; r < 4; r++) { const q = { ...o, a: r * Math.PI / 2 }; snapLot(q); if (blocked(q)) continue; const dx = Math.round(Math.sin(q.a)), dz = Math.round(Math.cos(q.a)), own = new Set(tilesOf(q).map(([i, j]) => i + ',' + j)); let n = 0; for (const [i, j] of tilesOf(q)) if (!own.has((i + dx) + ',' + (j + dz)) && inMap(i + dx, j + dz) && S.r[idx(i + dx, j + dz)] === v) n++; if (n > most) { most = n; best = q.a; } } }
+  for (const v of DEF[o.t].rail ? [3] : [1, 2]) { if (most) break; for (let r = 0; r < 4; r++) { const q = { ...o, a: r * Math.PI / 2 }; snapLot(q); if (blocked(q)) continue; const dx = Math.round(Math.sin(q.a)), dz = Math.round(Math.cos(q.a)), own = new Set(tilesOf(q).map(([i, j]) => i + ',' + j)); let n = 0; for (const [i, j] of tilesOf(q)) if (!own.has((i + dx) + ',' + (j + dz)) && inMap(i + dx, j + dz) && S.r[idx(i + dx, j + dz)] === v) n++; if (n > most) { most = n; best = q.a; } } }
   return best;
 }
 function showGhost(p) {
@@ -48,14 +48,15 @@ function drawSel() { selBox.visible = !!sel; if (!sel) return; const b = geoOf(s
 // ---------- Bauen ----------
 function canGround(id, i, j) { return inMap(i, j) && !occ[idx(i, j)] && !(id === 'wasser' && S.r[idx(i, j)]); }
 function setGround(id, i, j) {
-  const [w, v] = DEF[id].ground, k = idx(i, j); if (!canGround(id, i, j) || S[w][k] === v) return false; S[w][k] = v; groundChanged(i, j);
+  let [w, v] = DEF[id].ground, k = idx(i, j); if (!canGround(id, i, j) || S[w][k] === v) return false;
+  if (w === 'r') { const c = S.r[k]; if (c === 4 || (v === 2 && c === 3)) return false; if ((v === 1 && c === 3) || (v === 3 && c === 1)) v = 4; } /* Straße trifft Schiene: Bahnübergang */ S[w][k] = v; groundChanged(i, j);
   if (w === 'r' || v >= 2) for (const o of S.objs.slice()) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j && (v === 5 && w === 'g' ? !DEF[o.t].water : w === 'g' ? DEF[o.t].water || o.free : DEF[o.t].cat === 'natur' && (Math.abs(o.x - toPos(i)) < 2.6 || Math.abs(o.z - toPos(j)) < 2.6 || o.free))) removeObj(o); // Pflanzen im Weg verschwinden
   for (const o of S.objs) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j) refresh(o); return true;
 }
 // Pflanzen, die jetzt mitten auf der Kurve stünden, verschwinden; der Rest rutscht auf die richtige Höhe
 function clearCurve(cells) {
   solveCurves(); const x0 = Math.min(...cells.map(c => c[0])) - 5, x1 = Math.max(...cells.map(c => c[0])) + 5, z0 = Math.min(...cells.map(c => c[1])) - 5, z1 = Math.max(...cells.map(c => c[1])) + 5;
-  for (const o of S.objs.slice()) { const d = DEF[o.t], i = toTile(o.x), j = toTile(o.z); if (d.lot || i < x0 || i > x1 || j < z0 || j > z1) continue; if (d.cat === 'natur' && (curveDist(o.x, o.z, 1) < 4.3 || curveDist(o.x, o.z, 2) < 1.8)) removeObj(o); else refresh(o); }
+  for (const o of S.objs.slice()) { const d = DEF[o.t], i = toTile(o.x), j = toTile(o.z); if (d.lot || i < x0 || i > x1 || j < z0 || j > z1) continue; if (d.cat === 'natur' && (curveDist(o.x, o.z, 1) < 4.3 || curveDist(o.x, o.z, 3) < 2 || curveDist(o.x, o.z, 2) < 1.8)) removeObj(o); else refresh(o); }
 }
 // einzelnes quer stehendes Endfeld einer freihändigen Linie weglassen, außer es schließt an etwas an
 function trimHooks(c) {
@@ -133,7 +134,7 @@ function clampV() { if (before && goalV.dist < maxDist * .55) before = null;  go
 addEventListener('pointermove', e => {
   const q = ptr.get(e.pointerId); if (!q) { if (e.target === canvas && tool && phase === 'play') toolMove(e); return; } q.x = e.clientX; q.y = e.clientY; if (pinch && ptr.size >= 2) { const n = pinchState(); goalV.dist *= pinch.d / Math.max(20, n.d); goalV.yaw += Math.atan2(Math.sin(n.a - pinch.a), Math.cos(n.a - pinch.a)); panPx(n.x - pinch.x, n.y - pinch.y); if (Math.abs(n.d - pinch.d) < 1.5) goalV.pitch += (n.y - pinch.y) * .002; pinch = n; clampV(); return; }
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-  if (drag.k === 'look' && drive) drive.look -= dx * .005; else if (drag.k === 'look') { walk.yaw -= dx * .005; walk.pitch = Math.max(-1.2, Math.min(1.2, walk.pitch - dy * .004)); } else if (drag.k === 'rot') { goalV.yaw -= dx * .006; goalV.pitch += dy * .005; clampV(); } else if (drag.k === 'pan') panPx(dx, dy); else toolMove(e);
+  if (drag.k === 'look' && (drive || ride)) (drive || ride).look -= dx * .005; else if (drag.k === 'look') { walk.yaw -= dx * .005; walk.pitch = Math.max(-1.2, Math.min(1.2, walk.pitch - dy * .004)); } else if (drag.k === 'rot') { goalV.yaw -= dx * .006; goalV.pitch += dy * .005; clampV(); } else if (drag.k === 'pan') panPx(dx, dy); else toolMove(e);
 });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => {
   if (!ptr.delete(e.pointerId)) return; if (pinch) { if (ptr.size < 2) pinch = null; drag = null; return; } if (!drag) return; const d = drag; drag = null; if (d.k === 'tool') toolUp(e, t === 'pointercancel'); else if (d.k === 'pan' && t === 'pointerup' && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 7 && e.button === 0) clickAt(e.clientX, e.clientY);
@@ -145,7 +146,7 @@ const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagNam
 addEventListener('keydown', e => {
   if (typing() || !$('dialog').hidden) { if (e.key === 'Escape') { if (!$('dialog').hidden) closeDialog(); else document.activeElement.blur(); } return; } const k = e.key.toLowerCase();
   if (phase === 'paper') { if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); sketchUndo(); } return; }
-  if (phase === 'walk') { if (k === 'escape') inside ? leave() : drive ? getOut() : endWalk(); if (!e.repeat) { if (k === 'e' || k === 'enter') inside ? leave() : drive ? getOut() : doorOf && enter(doorOf); else if (k === 'f' && !inside) drive ? getOut() : getIn(carOf); else if (k === ' ' && drive) honk(); } keys[k] = 1; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); return; } if (phase !== 'play') return;
+  if (phase === 'walk') { if (ride) { if (!e.repeat && (k === 'escape' || k === 'e' || k === 'enter')) getOff(); return; } if (k === 'escape') inside ? leave() : drive ? getOut() : endWalk(); if (!e.repeat) { if (k === 'e' || k === 'enter') inside ? leave() : drive ? getOut() : doorOf && enter(doorOf); else if (k === 'f' && !inside) drive ? getOut() : getIn(carOf); else if (k === ' ' && drive) honk(); } keys[k] = 1; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); return; } if (phase !== 'play') return;
   if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (k === 'y') { e.preventDefault(); redo(); } return; }
   if (k === 'escape') { if (tool) setTool(null); else select(null); closePops(); } else if (k === 'r') rotate(e.shiftKey ? -1 : 1); else if ((k === 'delete' || k === 'backspace') && sel) removeSel(); else if (k === 'm' && sel) moveSel(); else if (k === 'c' && sel) copySel(); else if (k === 'x') setTool(tool?.erase ? null : { erase: 1 }); else keys[k] = 1; if (k.startsWith('arrow')) e.preventDefault();
 });
@@ -157,14 +158,14 @@ function copySel() { const o = sel, p = structuredClone(o.p); delete p.name; gho
 
 // ---------- Spaziergang ----------
 function startWalk() { setTool(null); select(null); let best = [0, 0], bd = 1e9; for (const [i, j] of walks) { const d = Math.hypot(toPos(i) - goalV.x, toPos(j) - goalV.z); if (d < bd) { bd = d; best = corner(i, j, 1, 1); } } if (bd > 1e8) best = [goalV.x, goalV.z]; walk.x = best[0]; walk.z = best[1]; walk.yaw = goalV.yaw; walk.pitch = 0; setPhase('walk'); }
-function endWalk() { if (inside) leave(); if (drive) getOut(); goalV.x = walk.x; goalV.z = walk.z; goalV.dist = Math.min(goalV.dist, 120); setPhase('play'); }
-function free(x, z) { const i = toTile(x), j = toTile(z); if (!inMap(i, j)) return false; if (isWater(i, j) && !S.r[idx(i, j)]) return false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (inMap(i + a, j + b)) { const o = byId.get(occ[idx(i + a, j + b)]); if (o && insideBody(o, x, z, .5)) return false; } return true; }
+function endWalk() { if (inside) leave(); if (drive) getOut(); if (ride) getOff(); goalV.x = walk.x; goalV.z = walk.z; goalV.dist = Math.min(goalV.dist, 120); setPhase('play'); }
+function free(x, z) { const i = toTile(x), j = toTile(z); if (!inMap(i, j)) return false; if (isWater(i, j) && !S.r[idx(i, j)] && curveDist(x, z, 1) > 3.7 && curveDist(x, z, 2) > 3.7 && curveDist(x, z, 3) > 3.7) return false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (inMap(i + a, j + b)) { const o = byId.get(occ[idx(i + a, j + b)]); if (o && insideBody(o, x, z, .5)) return false; } return true; }
 function moveCam(dt) {
   if (phase === 'walk') {
-    if (drive) return driveStep(dt);
+    if (ride) return rideStep(dt); if (drive) return driveStep(dt);
     let mx = walk.mx, mz = walk.mz; if (keys.w || keys.arrowup) mz -= 1; if (keys.s || keys.arrowdown) mz += 1; if (keys.a) mx -= 1; if (keys.d) mx += 1; if (keys.arrowleft) walk.yaw += dt * 1.8; if (keys.arrowright) walk.yaw -= dt * 1.8; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     const s = dt * (keys.shift ? 11 : 5), c = Math.cos(walk.yaw), n = Math.sin(walk.yaw), dx = (mx * c + mz * n) * s, dz = (-mx * n + mz * c) * s;
-    if (inside) { walkInside(dt, dx * .7, dz * .7); if (inside) { camera.position.set(walk.x, 1.6 + (l ? Math.sin(performance.now() * .011) * .025 : 0), walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); return; } } else { walkOutside(dt, dx, dz); if (inside) return moveCam(0); }
+    if (inside) { walkInside(dt, dx * .7, dz * .7); if (inside) { const sy = stairAt(inside, walk.x, walk.z); camera.position.set(walk.x, 1.6 + (sy ? sy.y : 0) + (l ? Math.sin(performance.now() * .011) * .025 : 0), walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); return; } } else { walkOutside(dt, dx, dz); if (inside) return moveCam(0); }
     const stuck = !free(walk.x, walk.z); if (stuck || free(walk.x + dx, walk.z)) walk.x += dx; if (stuck || free(walk.x, walk.z + dz)) walk.z += dz;
     camera.position.set(walk.x, groundY(walk.x, walk.z) * (S.r[idx(Math.max(0, Math.min(N - 1, toTile(walk.x))), Math.max(0, Math.min(N - 1, toTile(walk.z))))] ? 1 : 1) + 1.7 + (l ? Math.sin(performance.now() * .011) * .035 : 0), walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); return;
   }

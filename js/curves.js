@@ -3,14 +3,14 @@
 let wavy = true; // Zeichenart: frei oder gerade
 const nodeX = new Float32Array(N * N), nodeZ = new Float32Array(N * N), links = new Uint8Array(N * N), bent = new Uint8Array(N * N);
 let curveDirty = true; const curveMemo = new Map();
-const sameRoad = (i, j, v) => inMap(i, j) && S.r[idx(i, j)] === v;
+const sameRoad = (i, j, v) => inMap(i, j) && (S.r[idx(i, j)] === v || (S.r[idx(i, j)] === 4 && v !== 2));
 function armsOf(i, j) { const v = S.r[idx(i, j)], o = []; for (let d = 0; d < 4; d++) if (sameRoad(i + DX[d], j + DZ[d], v)) o.push(d); return o; }
 // steht auf diesem Feld oder links und rechts davon ein Gebäude? Dann rückt die Straße nicht dorthin
 const lotAt = (i, j, a, b) => [-1, 0, 1].some(n => inMap(i + a * n, j + b * n) && occ[idx(i + a * n, j + b * n)]);
 function solveCurves() {
   curveDirty = false; curveMemo.clear(); links.fill(0); bent.fill(0); const list = [], ox = new Float32Array(N * N), oz = new Float32Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const k = idx(i, j), v = S.r[k]; nodeX[k] = toPos(i); nodeZ[k] = toPos(j); if (!v || S.g[k] === 5 || (v === 2 && S.g[k] === 4)) continue; const a = armsOf(i, j); if (a.length !== 2) continue;
+    const k = idx(i, j), v = S.r[k]; nodeX[k] = toPos(i); nodeZ[k] = toPos(j); if (!v || v === 4 || (v === 2 && S.g[k] === 4)) continue; const a = armsOf(i, j); if (a.length !== 2) continue;
     let other = false; for (let d = 0; d < 4; d++) { const x = i + DX[d], y = j + DZ[d]; if (inMap(x, y) && !a.includes(d) && (S.r[idx(x, y)] || (v === 2 && S.g[idx(x, y)] === 4))) other = true; }
     if (v === 2 && other) continue; links[k] = 1; if (!other) list.push([k, idx(i + DX[a[0]], j + DZ[a[0]]), idx(i + DX[a[1]], j + DZ[a[1]])]);
   }
@@ -35,11 +35,17 @@ function curveDist(x, z, v) {
   for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) { if (!inMap(i, j)) continue; const k = idx(i, j); if (!bent[k] || S.r[k] !== v) continue; const m = centerLine(i, j); for (let n = 0; n < 10; n++) { const a = m[n], b = m[n + 1], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); best = Math.min(best, Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t)); } }
   return best;
 }
+// geschwungene Brücke: Fahrbahnplatte, Pfeiler und Geländer folgen der Kurve
+function bridge(G, m, P, band, c) {
+  band(-4, 4, .015, c); for (const s of [-1, 1]) for (let n = 0; n < 10; n++) { const a = P(n, s * 4, -.54), b = P(n + 1, s * 4, -.54), u = P(n + 1, s * 4, .16), v = P(n, s * 4, .16); G.poly(s > 0 ? [a, b, u, v] : [b, a, v, u], c); const x = (u[0] + v[0]) / 2, z = (u[2] + v[2]) / 2, L = Math.hypot(u[0] - v[0], u[2] - v[2]), r = Math.atan2(u[0] - v[0], u[2] - v[2]); G.at(x, 0, z, r, g => { g.box(-s * .12 * -1, .95, 0, .12, .1, L + .04, IRON); if (n % 2) g.box(s * .12, .1, 0, .1, .9, .1, IRON); }); }
+  for (const n of [2, 8]) for (const o of [-2.8, 2.8]) { const q = P(n, o, 0); G.cyl(q[0], -2.3, q[2], .35, 1.9, c); }
+}
 // zeichnet das Band; G steht dabei auf der Mitte des Felds
 function drawCurve(G, i, j) {
   const m = centerLine(i, j), cx = toPos(i), cz = toPos(j), P = (n, o, y) => [m[n][0] - m[n][3] * o - cx, y, m[n][1] + m[n][2] * o - cz];
   const band = (a, b, y, c, n0 = 0, n1 = 10) => { for (let n = n0; n < n1; n++) G.poly([P(n, b, y), P(n + 1, b, y), P(n + 1, a, y), P(n, a, y)], c, 6); };
   const wall = (o, s, y, c) => { for (let n = 0; n < 10; n++) { const a = P(n, o, 0), b = P(n + 1, o, 0), u = P(n + 1, o, y), v = P(n, o, y); G.poly(s > 0 ? [a, b, u, v] : [b, a, v, u], c, 6); } };
+  if (S.g[idx(i, j)] === 5) bridge(G, m, P, band, S.r[idx(i, j)] === 2 ? WOOD : '#a9a49a'); if (S.r[idx(i, j)] === 3) return; // Schienen zeichnet drawRails
   if (S.r[idx(i, j)] === 2) return band(-1.6, 1.6, .06, '#d8cbb0');
   band(-2.6, 2.6, .07, '#55585d'); for (const s of [-1, 1]) { band(Math.min(s * 2.65, s * 4), Math.max(s * 2.65, s * 4), .16, '#bdb7ab'); band(Math.min(s * 2.5, s * 2.65), Math.max(s * 2.5, s * 2.65), .17, '#dedad0'); wall(s * 4, s, .16, '#bdb7ab'); wall(s * 2.5, -s, .17, '#dedad0'); }
   band(-.07, .07, .085, '#f4f2ec', 1, 4); band(-.07, .07, .085, '#f4f2ec', 6, 9);

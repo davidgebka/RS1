@@ -11,6 +11,7 @@ function poseFree(x, z, a, d) { const s = Math.sin(a), c = Math.cos(a), l = d.le
 function hits(x, z, a, d) {
   const s = Math.sin(a), c = Math.cos(a), t = (px, pz, r) => { const dx = px - x, dz = pz - z; return Math.abs(dx * s + dz * c) < d.len / 2 + r && Math.abs(dx * c - dz * s) < d.w / 2 + r; };
   for (const q of cars) if (Math.abs(q.x - x) < 14 && Math.abs(q.z - z) < 14) { const e = q.len / 2 - .9; for (const u of [-e, 0, e]) if (t(q.x + Math.sin(q.ang) * u, q.z + Math.cos(q.ang) * u, .8)) return true; }
+  for (const q of trains) for (const u of q.u) if (Math.abs(u.x - x) < 14 && Math.abs(u.z - z) < 14) for (const e of [-2.6, 0, 2.6]) if (t(u.x + Math.sin(u.ang) * e, u.z + Math.cos(u.ang) * e, 1)) return true;
   for (const o of S.objs) if (Math.abs(o.x - x) < 8 && Math.abs(o.z - z) < 8 && baeume.has(o.t) && t(o.x, o.z, .15)) return true;
   return false;
 }

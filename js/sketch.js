@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 // Ein Eintrag ist ein Strich {c: Farbe, w: Breite, p: [x, y, …]} oder ein Bildchen {t: Teil aus dem Katalog, p: [x, y]}
 const PENS = [['Schwarz', '#22252a'], ['Rot', '#c8322d'], ['Orange', '#e58a1f'], ['Gelb', '#e8b400'], ['Grün', '#3f8a45'], ['Blau', '#2b7fc0'], ['Lila', '#7a4fae'], ['Braun', '#8a5a34'], ['Grau', '#8a8f96']];
-const GROUNDPEN = { strasse: '#7d828a', weg: '#cdb27e', platz: '#b7a994', gras: '#7fb356', wiese: '#e08fa8', acker: '#8a6242', sand: '#e0c882', wasser: '#4a9cc8' };
+const GROUNDPEN = { strasse: '#7d828a', weg: '#cdb27e', platz: '#b7a994', gras: '#7fb356', schiene: '#5f4a38', wiese: '#e08fa8', acker: '#8a6242', sand: '#e0c882', wasser: '#4a9cc8' };
 let pcat = 'stifte', pick1 = { pen: 0 }, thick = 1, wipe = false; const sheetC = $('draw'), sheetX = sheetC.getContext('2d'), baseC = document.createElement('canvas'), baseX = baseC.getContext('2d');
 let landImg = null;
 function landPaper() { // blasse Karte des Geländes als Vorlage
