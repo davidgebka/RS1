@@ -133,7 +133,7 @@ function clampV() { if (before && goalV.dist < maxDist * .55) before = null;  go
 addEventListener('pointermove', e => {
   const q = ptr.get(e.pointerId); if (!q) { if (e.target === canvas && tool && phase === 'play') toolMove(e); return; } q.x = e.clientX; q.y = e.clientY; if (pinch && ptr.size >= 2) { const n = pinchState(); goalV.dist *= pinch.d / Math.max(20, n.d); goalV.yaw += Math.atan2(Math.sin(n.a - pinch.a), Math.cos(n.a - pinch.a)); panPx(n.x - pinch.x, n.y - pinch.y); if (Math.abs(n.d - pinch.d) < 1.5) goalV.pitch += (n.y - pinch.y) * .002; pinch = n; clampV(); return; }
   if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-  if (drag.k === 'look') { walk.yaw -= dx * .005; walk.pitch = Math.max(-1.2, Math.min(1.2, walk.pitch - dy * .004)); } else if (drag.k === 'rot') { goalV.yaw -= dx * .006; goalV.pitch += dy * .005; clampV(); } else if (drag.k === 'pan') panPx(dx, dy); else toolMove(e);
+  if (drag.k === 'look' && drive) drive.look -= dx * .005; else if (drag.k === 'look') { walk.yaw -= dx * .005; walk.pitch = Math.max(-1.2, Math.min(1.2, walk.pitch - dy * .004)); } else if (drag.k === 'rot') { goalV.yaw -= dx * .006; goalV.pitch += dy * .005; clampV(); } else if (drag.k === 'pan') panPx(dx, dy); else toolMove(e);
 });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => {
   if (!ptr.delete(e.pointerId)) return; if (pinch) { if (ptr.size < 2) pinch = null; drag = null; return; } if (!drag) return; const d = drag; drag = null; if (d.k === 'tool') toolUp(e, t === 'pointercancel'); else if (d.k === 'pan' && t === 'pointerup' && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 7 && e.button === 0) clickAt(e.clientX, e.clientY);
@@ -145,7 +145,7 @@ const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagNam
 addEventListener('keydown', e => {
   if (typing() || !$('dialog').hidden) { if (e.key === 'Escape') { if (!$('dialog').hidden) closeDialog(); else document.activeElement.blur(); } return; } const k = e.key.toLowerCase();
   if (phase === 'paper') { if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); sketchUndo(); } return; }
-  if (phase === 'walk') { if (k === 'escape') inside ? leave() : endWalk(); if ((k === 'e' || k === 'enter') && !e.repeat) inside ? leave() : doorOf && enter(doorOf); keys[k] = 1; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); return; } if (phase !== 'play') return;
+  if (phase === 'walk') { if (k === 'escape') inside ? leave() : drive ? getOut() : endWalk(); if (!e.repeat) { if (k === 'e' || k === 'enter') inside ? leave() : drive ? getOut() : doorOf && enter(doorOf); else if (k === 'f' && !inside) drive ? getOut() : getIn(carOf); else if (k === ' ' && drive) honk(); } keys[k] = 1; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); return; } if (phase !== 'play') return;
   if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (k === 'y') { e.preventDefault(); redo(); } return; }
   if (k === 'escape') { if (tool) setTool(null); else select(null); closePops(); } else if (k === 'r') rotate(e.shiftKey ? -1 : 1); else if ((k === 'delete' || k === 'backspace') && sel) removeSel(); else if (k === 'm' && sel) moveSel(); else if (k === 'c' && sel) copySel(); else if (k === 'x') setTool(tool?.erase ? null : { erase: 1 }); else keys[k] = 1; if (k.startsWith('arrow')) e.preventDefault();
 });
@@ -157,10 +157,11 @@ function copySel() { const o = sel, p = structuredClone(o.p); delete p.name; gho
 
 // ---------- Spaziergang ----------
 function startWalk() { setTool(null); select(null); let best = [0, 0], bd = 1e9; for (const [i, j] of walks) { const d = Math.hypot(toPos(i) - goalV.x, toPos(j) - goalV.z); if (d < bd) { bd = d; best = corner(i, j, 1, 1); } } if (bd > 1e8) best = [goalV.x, goalV.z]; walk.x = best[0]; walk.z = best[1]; walk.yaw = goalV.yaw; walk.pitch = 0; setPhase('walk'); }
-function endWalk() { if (inside) leave(); goalV.x = walk.x; goalV.z = walk.z; goalV.dist = Math.min(goalV.dist, 120); setPhase('play'); }
+function endWalk() { if (inside) leave(); if (drive) getOut(); goalV.x = walk.x; goalV.z = walk.z; goalV.dist = Math.min(goalV.dist, 120); setPhase('play'); }
 function free(x, z) { const i = toTile(x), j = toTile(z); if (!inMap(i, j)) return false; if (isWater(i, j) && !S.r[idx(i, j)]) return false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (inMap(i + a, j + b)) { const o = byId.get(occ[idx(i + a, j + b)]); if (o && insideBody(o, x, z, .5)) return false; } return true; }
 function moveCam(dt) {
   if (phase === 'walk') {
+    if (drive) return driveStep(dt);
     let mx = walk.mx, mz = walk.mz; if (keys.w || keys.arrowup) mz -= 1; if (keys.s || keys.arrowdown) mz += 1; if (keys.a) mx -= 1; if (keys.d) mx += 1; if (keys.arrowleft) walk.yaw += dt * 1.8; if (keys.arrowright) walk.yaw -= dt * 1.8; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     const s = dt * (keys.shift ? 11 : 5), c = Math.cos(walk.yaw), n = Math.sin(walk.yaw), dx = (mx * c + mz * n) * s, dz = (-mx * n + mz * c) * s;
     if (inside) { walkInside(dt, dx * .7, dz * .7); if (inside) { camera.position.set(walk.x, 1.6 + (l ? Math.sin(performance.now() * .011) * .025 : 0), walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); return; } } else { walkOutside(dt, dx, dz); if (inside) return moveCam(0); }

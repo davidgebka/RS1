@@ -60,7 +60,7 @@ function groundY(x, z) {
   return S.g[k] === 5 ? -.7 : S.g[k] === 4 ? .06 : 0;
 }
 function matrixOf(o, out, whole) {
-  const s = o.p.s || 1, r = whole || o.rise === undefined ? 1 : 1 - Math.pow(1 - o.rise, 3);
+  const s = o.hide ? .0001 : o.p.s || 1, r = whole || o.rise === undefined ? 1 : 1 - Math.pow(1 - o.rise, 3);
   return out.compose(_p.set(o.x, groundY(o.x, o.z), o.z), _q.setFromAxisAngle(UP, o.a), _s.set(s, s * Math.max(.02, r), s));
 }
 function touch(o) { dirty.add(keyOf(o)); o._k = keyOf(o); let b = buckets.get(o._k); if (!b) buckets.set(o._k, b = { list: new Set(), t: o.t }); b.list.add(o); }

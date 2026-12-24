@@ -21,6 +21,7 @@ Ein 3D-Städtebauspiel für den Browser.
 | `js/world.js` | Spielstand, Gelände, Objekte, Speichern |
 | `js/curves.js` | Kurven für Straßen und Wege |
 | `js/inside.js` | Räume, Möbel und Leute in den Gebäuden |
+| `js/drive.js` | selbst Auto fahren |
 | `js/sim.js` | Verkehr, Bewohner, Geld, Himmel und Wetter |
 | `js/sketch.js` | Blatt Papier |
 | `js/tools.js` | Kamera, Bauwerkzeuge, Rückgängig, Spaziergang |

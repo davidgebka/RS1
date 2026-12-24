@@ -128,12 +128,13 @@ function walkInside(dt, dx, dz) {
   if (near && talk !== near && !near.said) { near.said = 1; talk = near; say = { p: near, t: 0, txt: pick(near.talk) }; }
 }
 function walkOutside(dt, dx, dz) { // Tür in der Nähe suchen; wer hineinläuft, geht hinein
-  lockDoor -= dt; if ((doorT -= dt) > 0) return; doorT = .1; const q = nearDoor(7), o = q && q[0]; if (o !== doorOf) { doorOf = o; placeDraw(); }
+  lockDoor -= dt; if ((doorT -= dt) > 0) return; doorT = .1; const q = nearDoor(7), o = q && q[0]; let v = null, vd = 6; for (const c of S.objs) if (FAHRT[c.t]) { const e = Math.hypot(c.x - walk.x, c.z - walk.z); if (e < vd && (c.p.s || 1) === 1) { vd = e; v = c; } } if (o !== doorOf || v !== carOf) { doorOf = o; carOf = v; placeDraw(); }
   if (o && lockDoor < 0 && q[1] < 1.15 && (dx || dz) && dx * Math.sin(o.a) + dz * Math.cos(o.a) < 0) enter(o);
 }
 function placeDraw() {
   const b = (a, t) => `<button data-w="${a}">${t}</button>`, R = inside, n = o => esc(o.p.name || DEF[o.t].name);
-  $('place').hidden = !R; $('walkhint').hidden = !!R; if (R) { const N = full(R.o).f; $('place').innerHTML = `<b>${n(R.o)}</b>${N > 1 ? (R.f ? R.f + '. Stock' : 'Erdgeschoss') : ''}${R.empty ? '<br>Hier wohnt noch niemand.' : ''}`; $('doors').innerHTML = (R.f < N - 1 ? b('up', 'Nach oben') : '') + (R.f ? b('down', 'Nach unten') : '') + b('out', 'Rausgehen'); }
-  else $('doors').innerHTML = doorOf ? b('in', `Reingehen: ${n(doorOf)}`) : '';
+  $('place').hidden = !R && !drive; $('walkhint').hidden = !!R; $('walkhint').textContent = drive ? 'Gas geben W, bremsen S, lenken A und D, hupen mit der Leertaste' : 'Laufen mit W A S D, umsehen mit gedrückter Maus, rennen mit Umschalt'; if (R) { const N = full(R.o).f; $('place').innerHTML = `<b>${n(R.o)}</b>${N > 1 ? (R.f ? R.f + '. Stock' : 'Erdgeschoss') : ''}${R.empty ? '<br>Hier wohnt noch niemand.' : ''}`; $('doors').innerHTML = (R.f < N - 1 ? b('up', 'Nach oben') : '') + (R.f ? b('down', 'Nach unten') : '') + b('out', 'Rausgehen'); }
+  else if (drive) { drive.km = -1; $('place').innerHTML = `<b>${DEF[drive.t].name}</b><span id="kmh">0 km/h</span>`; $('doors').innerHTML = b('honk', 'Hupen') + (drive.o ? '' : b('swap', 'Anderes Auto')) + b('park', 'Aussteigen'); }
+  else $('doors').innerHTML = (doorOf ? b('in', `Reingehen: ${n(doorOf)}`) : '') + b('car', carOf ? `Einsteigen: ${DEF[carOf.t].name}` : 'Auto fahren');
 }
-$('doors').onclick = e => { const a = e.target.closest('button')?.dataset.w; e.target.blur?.(); if (a === 'in' && doorOf) enter(doorOf); if (!inside) return; if (a === 'up') changeFloor(1); if (a === 'down') changeFloor(-1); if (a === 'out') leave(); };
+$('doors').onclick = e => { const a = e.target.closest('button')?.dataset.w; e.target.blur?.(); if (a === 'in' && doorOf) return enter(doorOf); if (a === 'car') return getIn(carOf); if (drive) { if (a === 'honk') honk(); if (a === 'swap') nextCar(); if (a === 'park') getOut(); } if (!inside) return; if (a === 'up') changeFloor(1); if (a === 'down') changeFloor(-1); if (a === 'out') leave(); };

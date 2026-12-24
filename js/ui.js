@@ -14,7 +14,7 @@ addEventListener('pagehide', saveNow); document.addEventListener('visibilitychan
 let ac = null; function audioOn() { if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { } if (ac && ac.state === 'suspended') ac.resume().catch(() => { }); }
 function snd(f, d = .08) { if (!sound || !ac || ac.state !== 'running') return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + d); g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.0005, t + d + .06); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .08); }
 let toastT; function toast(s, quick) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), quick ? 900 : 2800); }
-function setPhase(p) { phase = p; document.body.dataset.phase = p; ghost.visible = false; closePops(); border.visible = p === 'play'; if (p === 'play') { miniRender(); uiAll(); zoomLimit(); } if (p === 'walk') $('walkhint').textContent = 'Laufen mit W A S D, umsehen mit gedrückter Maus, rennen mit Umschalt, durch Türen einfach durchlaufen'; if (p !== 'walk') dropRoom(); doorOf = null; placeDraw(); }
+function setPhase(p) { phase = p; document.body.dataset.phase = p; ghost.visible = false; closePops(); border.visible = p === 'play'; if (p === 'play') { miniRender(); uiAll(); zoomLimit(); } if (p !== 'walk') { dropRoom(); dropDrive(); } doorOf = carOf = null; placeDraw(); }
 
 // ---------- Stadtverkauf ----------
 // Im Sparschwein sammelt sich der Erlös aller verkauften Städte
