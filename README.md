@@ -2,6 +2,8 @@
 
 Ein 3D-Städtebauspiel für den Browser.
 
+**Online spielen:** https://davidgebka.github.io/RS1/
+
 **Starten:** `index.html` doppelklicken. Es muss nichts installiert werden, und das Spiel läuft auch ohne Internet.
 
 ## So läuft eine Runde
@@ -30,5 +32,6 @@ Ein 3D-Städtebauspiel für den Browser.
 | `js/tools.js` | Kamera, Bauwerkzeuge, Rückgängig, Spaziergang |
 | `js/ui.js` | Oberfläche und Ablauf der Runde |
 | `js/demo.js` | Beispielstadt |
+| `fonts/` | Schrift Barlow (SIL Open Font License) |
 
 Ein neues Teil kommt mit einer Zeile in `js/catalog.js` ins Spiel. `lib/three.min.js` ist three.js 0.159 (MIT).
