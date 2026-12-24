@@ -208,7 +208,7 @@ function flushGround() {
     if (chunks[c]) { groundGroup.remove(chunks[c]); chunks[c].geometry.dispose(); }
     const m = chunks[c] = new THREE.Mesh(G.build(), MAT); m.receiveShadow = true; groundGroup.add(m);
   }
-  dirtyCh.clear();
+  dirtyCh.clear(); surroundings();
 }
 // Wasserfläche
 const waterMat = new THREE.MeshPhongMaterial({ color: '#3f8fb0', transparent: true, opacity: .82, shininess: 140, specular: '#bfe4f0' });
@@ -218,15 +218,32 @@ waterMat.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = s
 const water = new THREE.Mesh(new THREE.PlaneGeometry(N * T, N * T).rotateX(-Math.PI / 2), waterMat); water.position.y = -.7; water.receiveShadow = true; scene.add(water);
 
 // Umgebung außerhalb des Baulands
-(function () {
+const meadow = (function () {
   const G = new Geo(5), R = rng(11), far = 1500;
   const o = GRASS[2];
   for (const [x, z, w, d] of [[0, -(HALF + far) / 2, 2 * far, far - HALF], [0, (HALF + far) / 2, 2 * far, far - HALF], [-(HALF + far) / 2, 0, far - HALF, 2 * HALF], [(HALF + far) / 2, 0, far - HALF, 2 * HALF]]) G.flat(x, -.02, z, w, d, o);
   for (let i = 0; i < 34; i++) { const a = i / 34 * Math.PI * 2 + R() * .2, q = 760 + R() * 480; G.ball(Math.cos(a) * q, -30, Math.sin(a) * q, 130 + R() * 150, ['#5f8f45', '#6a9a4c', '#58874a'][i % 3], 0, .45 + R() * .3, 2); }
   for (let i = 0; i < 620; i++) { const a = R() * Math.PI * 2, q = HALF * 1.12 + R() * R() * 420, x = Math.max(-1, Math.min(1, Math.cos(a) * 1.4)) * q, z = Math.max(-1, Math.min(1, Math.sin(a) * 1.4)) * q, h = 6 + R() * 5; if (R() < .5) { G.cyl(x, 0, z, 2.6, h, '#38704a', 0, .1, 7); } else { G.cyl(x, 0, z, .3, h * .5, '#6b4a33', 0, .2, 5); G.ball(x, h * .65, z, h * .34, G5[i % 5], 5); } }
   for (let i = 0; i < 26; i++) { const s = i % 4, u = (R() - .5) * 900, v = HALF + 60 + R() * 160, [x, z] = s === 0 ? [u, v] : s === 1 ? [u, -v] : s === 2 ? [v, u] : [-v, u]; G.box(x, 0, z, 50 + R() * 40, .06, 30 + R() * 30, ['#d8c46a', '#8fb24e', '#b99a5a'][i % 3], 0, R()); }
-  scene.add(new THREE.Mesh(G.build(), MAT));
+  const m = new THREE.Mesh(G.build(), MAT); scene.add(m); return m;
 })();
+// Meer statt Wiese, sobald der Rand des Baulands überwiegend Wasser ist (Insel)
+const sea = new THREE.Group(); sea.visible = false; scene.add(sea);
+{
+  const G = new Geo(8), R = rng(23), far = 1500, L = (far - HALF);
+  for (const [x, z, w, d] of [[0, -(HALF + far) / 2, 2 * far, L], [0, (HALF + far) / 2, 2 * far, L], [-(HALF + far) / 2, 0, L, 2 * HALF], [(HALF + far) / 2, 0, L, 2 * HALF]]) G.flat(x, -2.3, z, w, d, '#8c8462');
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + R() * .4, q = 520 + R() * 480, x = Math.cos(a) * q, z = Math.sin(a) * q, r = 30 + R() * 45; G.ball(x, -3, z, r * 1.25, '#e3d3a0', 0, .1, 2); G.ball(x, -3, z, r, ['#5f8f45', '#6a9a4c', '#58874a'][i % 3], 0, .3 + R() * .2, 2); for (let k = 0; k < 9; k++) { const b = R() * 6.3, e = r * (.2 + R() * .55), t = 6 + R() * 5; G.cyl(x + Math.cos(b) * e, r * .2 - 2, z + Math.sin(b) * e, 2.8, t, '#38704a', 0, .1, 7); } }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .5 + R() * .4, q = HALF * 1.5 + R() * 170; G.at(Math.cos(a) * q, -.75, Math.sin(a) * q, R() * 6, g => { g.box(0, 0, 0, 2.4, 1.1, 7, WOOD); g.box(0, 1.1, 0, .18, 9, .18, '#e4ddcf'); g.poly([[0, 2, -.3], [0, 2, -3.6], [0, 9.6, -.3]], '#ffffff').poly([[0, 2, -.3], [0, 9.6, -.3], [0, 2, -3.6]], '#ffffff'); }); }
+  sea.add(new THREE.Mesh(G.build(), MAT));
+}
+let shore = null;
+function surroundings() {
+  const rim = []; for (let n = 0; n < N; n++) rim.push([n, 0, 0], [N - 1, n, 1], [n, N - 1, 2], [0, n, 3]);
+  const on = rim.filter(([i, j]) => isWater(i, j)).length > rim.length * .6; sea.visible = on; meadow.visible = !on; water.scale.set(on ? 3000 / (N * T) : 1, 1, on ? 3000 / (N * T) : 1);
+  if (shore) { sea.remove(shore); shore.geometry.dispose(); shore = null; } if (!on) return;
+  const G = new Geo(); for (const [i, j, d] of rim) if (!isWater(i, j)) G.at(toPos(i), 0, toPos(j), Math.PI - d * Math.PI / 2, g => { const h = T / 2; g.poly([[-h, -2.3, h + 2.6], [h, -2.3, h + 2.6], [h, 0, h], [-h, 0, h]], '#d9c891'); }); // Ufer, wo Land bis an den Rand reicht
+  if (G.p.length) sea.add(shore = new THREE.Mesh(G.build(), MAT));
+}
 // Rahmen ums Bauland
 const border = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => new THREE.Vector3(x * HALF, .25, z * HALF))), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: .7 })); scene.add(border);
 
