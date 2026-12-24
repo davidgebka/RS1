@@ -39,8 +39,15 @@
   <header>
     <button id="plate" class="sign" aria-expanded="false" aria-controls="people"><b id="pname"></b><span id="ppop"></span></button>
     <div class="bar" id="topbar"></div>
+    <button id="helfen" aria-expanded="false" aria-controls="helper">Bau-Helfer</button>
   </header>
   <div id="people" class="panel" hidden></div>
+  <form id="helper" class="panel" hidden autocomplete="off">
+    <p id="helpsaid" aria-live="polite"></p>
+    <div class="ask"><input type="text" id="helptext" aria-label="Auftrag für den Bau-Helfer" placeholder="Bau noch Straßen" enterkeyhint="send"><button class="go">Bauen</button></div>
+    <div class="chips" id="helpjobs"></div>
+    <button type="button" id="helpclose">Schließen</button>
+  </form>
   <figure id="mini"><button id="miniopen" aria-label="Skizze groß ansehen"><canvas id="minic"></canvas></button><button id="lay" aria-pressed="false">Auf den Boden legen</button></figure>
   <aside id="inspect" class="panel" hidden></aside>
   <div id="sky" class="panel" hidden></div>
@@ -68,5 +75,6 @@
 <script src="js/inside.js"></script>
 <script src="js/drive.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/helper.js"></script>
 </body>
 </html>
