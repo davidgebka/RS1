@@ -23,12 +23,7 @@ const B = {
     run(-w / 2, -d / 2, w / 2, -d / 2); run(-w / 2, -d / 2, -w / 2, d / 2); run(w / 2, -d / 2, w / 2, d / 2);
     run(-w / 2, d / 2, -gap / 2, d / 2); run(gap / 2, d / 2, w / 2, d / 2);
   },
-  person(G, shirt, legs, skin, hair, skirt) {
-    if (skirt) { G.cyl(0, .5, 0, .24, .45, legs, 0, .15, 8); G.box(-.08, 0, 0, .1, .5, .12, skin); G.box(.08, 0, 0, .1, .5, .12, skin); }
-    else { G.box(-.1, 0, .06, .14, .85, .17, legs); G.box(.1, 0, -.06, .14, .85, .17, legs); }
-    G.box(0, .82, 0, .4, .58, .24, shirt); G.box(-.26, .85, .05, .1, .52, .13, shirt); G.box(.26, .85, -.05, .1, .52, .13, shirt);
-    G.ball(0, 1.6, 0, .17, skin); G.ball(0, 1.67, -.04, .175, hair, 0, .85);
-  },
+  person(G, shirt, legs, skin, hair, skirt) { human(G, { shirt, legs, skin, hair, skirt, f: skirt, style: skirt ? 'lang' : 'kurz', one: shirt === skin ? skin : 0 }); },
   car(G, c, kind) {
     const L = { auto: 4.1, van: 5.2, bus: 10.5, umzug: 7 }[kind], w = kind === 'bus' ? 2.3 : 1.8, gl = '#2b3a47';
     if (kind === 'auto') { G.box(0, .35, 0, w, .55, L, c); G.box(0, .9, -.2, w - .2, .5, L * .52, gl); G.box(0, 1.38, -.2, w - .16, .08, L * .5, c); }
@@ -38,11 +33,6 @@ const B = {
     const r = kind === 'auto' ? .34 : .42, zz = L / 2 - (kind === 'auto' ? .8 : 1.1);
     for (const x of [-w / 2 + .05, w / 2 - .05]) for (const z of [-zz, zz]) B.wheel(G, x, r, z, r);
     for (const x of [-w / 2 + .3, w / 2 - .3]) { G.box(x, .62, L / 2, .32, .18, .06, '#fff6d8', 1); G.box(x, .62, -L / 2, .32, .16, .06, '#d8231d', 1); }
-  },
-  animal(G, c, L, h, head, leg = .09) {
-    for (const x of [-L * .15, L * .15]) for (const z of [-L * .36, L * .36]) G.box(x, 0, z, leg, h * .55, leg, c);
-    G.box(0, h * .5, 0, L * .42, h * .42, L, c); G.box(0, h * .78, L * .58, L * .26, h * .34, L * .34, head || c);
-    G.box(-L * .09, h * 1.1, L * .5, .05, .1, .05, c); G.box(L * .09, h * 1.1, L * .5, .05, .1, .05, c); G.box(0, h * .6, -L * .55, .05, .06, L * .22, c);
   }
 };
 
@@ -221,7 +211,7 @@ platz('spass', 'park', 'Stadtpark', [3, 3], 26000, G => { G.cyl(0, 0, 0, 3, .08,
 platz('spass', 'fussball', 'Fußballplatz', [5, 3], 38000, G => { for (let i = 0; i < 10; i++) G.box(-16.2 + i * 3.6, 0, 0, 3.6, .05, 22, i % 2 ? '#5c9a43' : '#69a84d', 6); const L = (x, z, w, d) => G.flat(x, .08, z, w, d, '#fff', 6); L(0, 10, 34, .15); L(0, -10, 34, .15); L(-17, 0, .15, 20); L(17, 0, .15, 20); L(0, 0, .15, 20); for (const s of [-1, 1]) { L(s * 13, 0, .15, 10); L(s * 15, 5, 4, .15); L(s * 15, -5, 4, .15); G.at(s * 17.2, 0, 0, s * Math.PI / 2, g => DEF.tor.b(g)); for (const z of [-11, 11]) { G.cyl(s * 14, 0, z, .12, 9, '#c9ccd1'); G.box(s * 14, 9, z, 1.6, .7, .3, '#fff6d8', 1); } } G.at(0, .07, 0, 0, g => g.ring(0, 0, 0, 3, .07, '#fff', 6), Math.PI / 2); G.ball(1, .25, .6, .2, '#fff'); }, { need: { spass: 170 } });
 platz('spass', 'freibad', 'Freibad', [3, 2], 90000, G => { G.box(0, 0, 0, 23.4, .12, 15.4, '#e4dccb', 6); G.box(-2, .1, 0, 15, .06, 8.4, '#f7f4ee', 6); G.box(-2, .13, 0, 14, .06, 7.4, '#3fb4d8', 6); for (let i = -1; i < 2; i++) G.box(-2, .16, i * 1.8, 14, .05, .1, '#fff', 6); G.at(8.6, 0, 1, Math.PI * 1.5, g => { g.box(0, 0, -1.4, 1.2, 3.4, 1.2, '#f2c531'); g.at(0, 1.8, 1.4, 0, q => q.box(0, 0, 0, 1.1, .12, 5.4, '#2b7fc0'), .62); }); for (let i = 0; i < 5; i++) { const x = -9 + i * 3; G.box(x, .3, 6.2, .8, .12, 1.9, COLS[i]); G.cyl(x + 1, .1, 6.4, .05, 2.2, '#eee'); G.cyl(x + 1, 2.1, 6.4, 1.2, .5, COLS[(i + 3) % 7], 0, .05, 10); } }, { jobs: 6, need: { spass: 190, gesund: 30 } });
 platz('spass', 'riesenrad', 'Riesenrad', [3, 2], 85000, G => { G.box(0, 0, 0, 14, .3, 9, '#cbc3b6', 6); for (const z of [-1.6, 1.6]) for (const s of [-1, 1]) G.at(s * 3.2, 0, z, 0, g => g.box(0, 0, 0, .4, 12.8, .4, '#f4f2ec'), 0, s * .26); G.at(0, 12, 0, 0, g => g.cyl(0, -2, 0, .5, 4, '#c8322d'), Math.PI / 2); G.box(6, .3, 3, 2, 2.4, 2, '#f2c531'); G.box(6, 2.7, 3, 2.6, .3, 2.6, '#c8322d'); }, { jobs: 6, need: { spass: 200 }, anim: { y: 12, z: 0, axis: 'z', v: .22, b: G => { for (const z of [-1, 1]) G.ring(0, 0, z, 10, .16, '#f4f2ec', 0, 32); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; G.at(0, 0, 0, 0, g => { g.box(0, 0, -1, .14, 10, .14, '#f4f2ec'); g.box(0, 0, 1, .14, 10, .14, '#f4f2ec'); g.ball(0, 10, 1.25, .2, '#ffe28a', 1, 1, 0); g.ball(0, 6, 1.2, .16, '#ff7a5c', 1, 1, 0); }, 0, a); G.ball(Math.sin(a) * 10, Math.cos(a) * 10, 0, 1.05, COLS[i % 7], 0, .95); } } } });
-platz('spass', 'karussell', 'Karussell', [1, 1], 28000, G => { G.cyl(0, 0, 0, 3.7, .35, '#a8322d', 0, 3.7, 20); G.cyl(0, .35, 0, .6, 3.4, '#f2c531'); G.cyl(0, 3.7, 0, 4, 1.7, '#c8322d', 0, .15, 16); G.ball(0, 5.5, 0, .25, '#f2c531'); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; G.ball(Math.cos(a) * 3.9, 3.65, Math.sin(a) * 3.9, .14, '#ffe28a', 1, 1, 0); } }, { need: { spass: 80 }, anim: { y: .35, z: 0, axis: 'y', v: .8, b: G => { for (let i = 0; i < 6; i++) G.at(0, 0, 0, i * Math.PI / 3, g => { g.cyl(2.6, 0, 0, .05, 3.3, '#f2c531'); g.at(2.6, .5, 0, 0, q => B.animal(q, ['#f4f2ec', '#8a5a34', '#e9c98f'][i % 3], 1.2, 1, 0, .1)); }); } } });
+platz('spass', 'karussell', 'Karussell', [1, 1], 28000, G => { G.cyl(0, 0, 0, 3.7, .35, '#a8322d', 0, 3.7, 20); G.cyl(0, .35, 0, .6, 3.4, '#f2c531'); G.cyl(0, 3.7, 0, 4, 1.7, '#c8322d', 0, .15, 16); G.ball(0, 5.5, 0, .25, '#f2c531'); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; G.ball(Math.cos(a) * 3.9, 3.65, Math.sin(a) * 3.9, .14, '#ffe28a', 1, 1, 0); } }, { need: { spass: 80 }, anim: { y: .35, z: 0, axis: 'y', v: .8, b: G => { for (let i = 0; i < 6; i++) G.at(0, 0, 0, i * Math.PI / 3, g => { g.cyl(2.6, 0, 0, .05, 3.3, '#f2c531'); g.at(2.6, .5, 0, 0, q => beast(q, 'pferd', ['#f4f2ec', '#8a5a34', '#e9c98f'][i % 3], .62)); }); } } });
 // Spielplatz: alle Geräte zusammen auf einem Platz; welche davon stehen, wird im Fenster angetippt
 const GERAETE = { klettern: 'Klettergerüst', rutsche: 'Rutsche', schaukel: 'Schaukel', sandkasten: 'Sandkasten', wippe: 'Wippe', bank: 'Bänke', baum: 'Bäume' };
 platz('spass', 'spielplatz', 'Spielplatz', [2, 2], 9000, (G, c, x = Object.keys(GERAETE)) => {
@@ -301,10 +291,10 @@ deco('leben', 'fahrrad', 'Fahrrad', 80, (G, c) => { for (const z of [-.5, .5]) G
 deco('leben', 'boot', 'Ruderboot', 400, (G, c) => { G.box(0, -.15, 0, 1.3, .5, 2.8, c); G.at(0, -.15, 1.4, Math.PI / 4, g => g.box(0, 0, 0, .92, .5, .92, c)); G.box(0, .3, 0, 1, .06, 2.6, '#6b4a2a'); for (const z of [-.7, .5]) G.box(0, .38, z, 1.2, .07, .3, '#d8b98a'); G.box(0, .42, 0, 3.4, .05, .08, '#d8b98a', 0, .5); }, { c: '#f4f2ec', cs: COLS, water: 1 });
 deco('leben', 'segelboot', 'Segelboot', 6000, (G, c) => { G.box(0, -.3, -.3, 1.8, .8, 4.6, '#f4f2ec'); G.at(0, -.3, 2, Math.PI / 4, g => g.box(0, 0, 0, 1.27, .8, 1.27, '#f4f2ec')); G.box(0, .25, -.3, 1.84, .14, 4.6, c); G.box(0, .5, .2, 1.1, .4, 1.6, WOOD); G.cyl(0, .4, .5, .07, 6.6, '#d8b98a'); for (const s of [0, 1]) { const q = s ? [[.02, 1.2, .4], [.02, 1.2, -2.4], [.02, 6.7, .4]] : [[-.02, 1.2, -2.4], [-.02, 1.2, .4], [-.02, 6.7, .4]]; G.poly(q, '#fffdf6'); const k = s ? [[.02, 1.1, 2.6], [.02, 1.1, .7], [.02, 5.6, .6]] : [[-.02, 1.1, .7], [-.02, 1.1, 2.6], [-.02, 5.6, .6]]; G.poly(k, c); } }, { c: '#c8322d', cs: COLS.slice(0, 6), water: 1 });
 const tier = (id, name, cost, b, o) => deco('leben', id, name, cost, b, { need: { gruen: 1 }, animal: 1, ...o });
-tier('hund', 'Hund', 60, (G, c) => B.animal(G, c, .75, .55, 0, .08), { c: '#8a5a34', cs: ['#8a5a34', '#e9c98f', '#2e3138', '#f4f2ec'] });
-tier('katze', 'Katze', 40, (G, c) => B.animal(G, c, .5, .36, 0, .05), { c: '#e58a1f', cs: ['#e58a1f', '#2e3138', '#8a8f96', '#f4f2ec'] });
-tier('kuh', 'Kuh', 400, G => { B.animal(G, '#f4f2ec', 2, 1.5, '#4a3a30', .18); G.box(.38, .95, .2, .1, .45, .6, '#4a3a30'); G.box(-.38, 1, -.4, .1, .4, .55, '#4a3a30'); G.box(0, 1.34, .5, .6, .06, .5, '#4a3a30'); });
-tier('schaf', 'Schaf', 150, G => { for (const x of [-.18, .18]) for (const z of [-.3, .3]) G.box(x, 0, z, .08, .4, .08, '#33302e'); G.ball(0, .65, 0, .45, '#f7f3e8', 0, .85); G.ball(0, .65, -.3, .38, '#f7f3e8', 0, .85); G.box(0, .7, .5, .22, .26, .3, '#33302e'); });
-tier('pferd', 'Pferd', 600, (G, c) => { B.animal(G, c, 1.8, 1.45, 0, .15); G.at(0, 1.25, .85, 0, g => g.box(0, 0, 0, .28, .8, .35, c), .4); G.box(0, 1.5, .8, .1, .5, .35, '#33302e'); }, { c: '#8a5a34', cs: ['#8a5a34', '#4a3224', '#e9d9bd'] });
-tier('huhn', 'Huhn', 20, G => { G.ball(0, .28, 0, .2, '#f7f3e8', 0, .9); G.ball(0, .5, .16, .1, '#f7f3e8', 0, 1, 0); G.box(0, .57, .16, .04, .1, .12, '#c8322d'); G.box(0, .46, .28, .05, .05, .1, '#e58a1f'); for (const x of [-.07, .07]) G.box(x, 0, 0, .03, .14, .03, '#e58a1f'); });
-tier('ente', 'Ente', 25, (G, c) => { G.ball(0, .12, 0, .22, c, 0, .7); G.ball(0, .4, .2, .11, '#2c6138', 0, 1, 0); G.box(0, .34, .34, .08, .04, .14, '#e58a1f'); }, { c: '#8f8578', water: 1 });
+tier('hund', 'Hund', 60, (G, c) => BEASTS.hund(G, c), { c: '#8a5a34', cs: ['#8a5a34', '#e9c98f', '#2e3138', '#f4f2ec'] });
+tier('katze', 'Katze', 40, (G, c) => BEASTS.katze(G, c), { c: '#e58a1f', cs: ['#e58a1f', '#2e3138', '#8a8f96', '#f4f2ec'] });
+tier('kuh', 'Kuh', 400, (G, c) => BEASTS.kuh(G, c));
+tier('schaf', 'Schaf', 150, (G, c) => BEASTS.schaf(G, c));
+tier('pferd', 'Pferd', 600, (G, c) => BEASTS.pferd(G, c), { c: '#8a5a34', cs: ['#8a5a34', '#4a3224', '#e9d9bd'] });
+tier('huhn', 'Huhn', 20, (G, c) => BEASTS.huhn(G, c));
+tier('ente', 'Ente', 25, (G, c) => BEASTS.ente(G, c), { c: '#8f8578', water: 1 });

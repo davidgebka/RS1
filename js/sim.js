@@ -60,8 +60,19 @@ function traffic(dt, time) {
 }
 // ---------- Fußgänger ----------
 const PV = [], SKIN = ['#f0c8a4', '#d9a47a', '#a8734a', '#6e472e'], HAIR = ['#2b211c', '#6b4327', '#c99a4b', '#8a8a88', '#a5432a'];
-for (let i = 0; i < 14; i++) { const G = new Geo(); B.person(G, COLS[i % COLS.length], ['#2f3b57', '#33373d', '#6b5a45', '#4a5b6b'][i % 4], SKIN[i % 4], HAIR[(i * 3) % 5], i % 5 === 1); const m = new THREE.InstancedMesh(G.build(), MAT, 60); m.count = 0; m.frustumCulled = false; m.castShadow = true; scene.add(m); PV.push(m); }
-const umb = (() => { const G = new Geo(); G.cyl(.2, .95, .15, .02, 1.1, '#333', 0, .02, 5); G.cyl(.2, 1.95, .15, .62, .3, '#ffffff', 0, .03, 8); const m = new THREE.InstancedMesh(G.build(), MAT, 320); m.count = 0; m.frustumCulled = false; scene.add(m); return m; })();
+const LOOKS = [ // 14 Erwachsene, danach Kinder
+  { style: 'kurz', shirt: '#2b5f93', legs: '#2f3b57', long: 1, skin: 0, hair: 1 }, { f: 1, style: 'lang', shirt: '#a8322d', legs: '#33373d', skin: 0, hair: 2 }, { style: 'kurz', shirt: '#e8e4da', legs: '#6b5a45', jacket: '#3c4a3e', beard: 1, skin: 1, hair: 0 }, { f: 1, style: 'bob', shirt: '#f0d9a8', legs: '#2f3b57', skin: 2, hair: 0, stripes: '#c06a4a' }, { style: 'glatze', shirt: '#6a7f8c', legs: '#33373d', long: 1, beard: 1, skin: 0, hair: 3, glasses: 1 },
+  { f: 1, style: 'dutt', shirt: '#4a8a78', legs: '#3b4a63', skirt: 1, skin: 3, hair: 0 }, { style: 'kurz', shirt: '#d98a2b', legs: '#4a5b6b', skin: 3, hair: 0 }, { f: 1, style: 'zopf', shirt: '#f1eee6', legs: '#4a5b6b', jacket: '#7a3f58', skin: 1, hair: 1 }, { style: 'kurz', shirt: '#f1eee6', legs: '#2c3038', jacket: '#2f3646', skin: 0, hair: 3, glasses: 1 }, { f: 1, style: 'lang', shirt: '#e2b13c', legs: '#6e3f4a', skirt: 1, skin: 0, hair: 4 },
+  { style: 'kurz', shirt: '#4f7f52', legs: '#6b5a45', skin: 2, hair: 0, stripes: '#e8e4da' }, { f: 1, style: 'bob', shirt: '#8a6ab0', legs: '#33373d', long: 1, skin: 1, hair: 3, glasses: 1 }, { style: 'kurz', shirt: '#9a3a34', legs: '#2f3b57', long: 1, skin: 0, hair: 2 }, { f: 1, style: 'lang', shirt: '#3a6ea5', legs: '#e0d6c2', skin: 2, hair: 0 },
+  { kid: 1, style: 'kurz', shirt: '#e0483c', legs: '#3b5a86', skin: 0, hair: 2, shoes: '#2f6fb0' }, { kid: 1, f: 1, style: 'zopf', shirt: '#f2c531', legs: '#5a78b0', skin: 2, hair: 0, shoes: '#c0467a' }, { kid: 1, style: 'kurz', shirt: '#3f9a5a', legs: '#6b5a45', skin: 3, hair: 0, stripes: '#f4f2ec', shoes: '#d8d4ca' }, { kid: 1, f: 1, style: 'lang', shirt: '#d9709a', legs: '#7a5fa0', skirt: 1, skin: 0, hair: 1, shoes: '#ffffff' },
+  // Badegäste
+  { swim: 1, style: 'kurz', shirt: '#2f7fc0', legs: '#e58a1f', skin: 0, hair: 1 }, { swim: 1, f: 1, style: 'dutt', shirt: '#c0467a', legs: '#c0467a', skin: 2, hair: 0 }, { swim: 1, kid: 1, style: 'kurz', shirt: '#f2c531', legs: '#2f7fc0', skin: 0, hair: 2 }, { swim: 1, kid: 1, f: 1, style: 'zopf', shirt: '#3f9a8a', legs: '#3f9a8a', skin: 3, hair: 0 }], ADULTS = 14, KIDS = 4, EYES = ['#5b3a22', '#3f6f9a', '#4f7a4a', '#6b4a2a'];
+const anyone = (kid, r = Math.random) => kid ? ADULTS + Math.floor(r() * KIDS) : Math.floor(r() * ADULTS), HI = [];
+LOOKS.forEach((L, i) => { const l = { ...L, skin: SKIN[L.skin], hair: HAIR[L.hair], eyes: L.skin > 1 ? EYES[0] : EYES[i % 4] }; if (l.swim) l.shoes = l.skin; FINE = 0; const far = human(new Geo(), l).build(); FINE = 1; for (const [list, max] of [[HI, 8], [PV, 60]]) { const m = crowd(far, max); m.look = l; m.count = 0; m.castShadow = true; scene.add(m); list.push(m); } });
+// Feine Figuren entstehen nach dem Start nacheinander oder sobald sie gebraucht werden
+function refine(m) { if (!m.look) return m.geometry; const f = human(new Geo(), m.look).build(), g = m.geometry; m.look = null; for (const k in f.attributes) g.setAttribute(k, f.attributes[k]); g.setIndex(f.index); g.boundingSphere = f.boundingSphere; g.boundingBox = f.boundingBox; return g; }
+(function later() { const m = HI.find(q => q.look); if (m) setTimeout(() => { refine(m); later(); }, 150); })();
+const umb = (() => { const G = new Geo(); G.cyl(.23, .8, .08, .012, 1.25, '#333', 0, .012, 6); G.cyl(.23, 1.95, .08, .62, .3, '#ffffff', 0, .03, 8); const m = new THREE.InstancedMesh(G.build(), MAT, 320); m.count = 0; m.frustumCulled = false; scene.add(m); return m; })();
 const peds = [];
 const corner = (i, j, sx, sz) => { const k = idx(i, j), o = S.r[k] === 1 || S.r[k] === 4 ? 3.15 : S.r[k] === 2 ? .85 : 2.2; if (curveDirty) solveCurves(); if (bent[k]) return curveSide(i, j, toPos(i) + sx * o, toPos(j) + sz * o, o); return [toPos(i) + sx * o, toPos(j) + sz * o]; };
 function stepPed(p) {
@@ -72,16 +83,28 @@ function stepPed(p) {
   const f = opt.filter(o => !(o[0] === p.pi && o[1] === p.pj && o[2] === p.psx && o[3] === p.psz)); let s = 0; for (const o of f) s += o[4]; let r = R() * s, c = f[0] || opt[0]; for (const o of f) { r -= o[4]; if (r <= 0) { c = o; break; } }
   p.pi = p.i; p.pj = p.j; p.psx = p.sx; p.psz = p.sz;[p.i, p.j, p.sx, p.sz] = c; const w = corner(p.i, p.j, p.sx, p.sz); p.tx = w[0] + (R() - .5) * .9; p.tz = w[1] + (R() - .5) * .9;
 }
-function makePed(i, j, name) { const p = { i, j, sx: Math.random() < .5 ? 1 : -1, sz: Math.random() < .5 ? 1 : -1, v: Math.floor(Math.random() * PV.length), sp: 1 + Math.random() * .7, s: name ? 1 : Math.random() < .22 ? .68 : .95 + Math.random() * .1, name: name || pick(FIRST) + ' ' + pick(LAST), f: Math.random() * 9 };[p.x, p.z] = corner(i, j, p.sx, p.sz); stepPed(p); return p; }
+function makePed(i, j, name) { const p = { i, j, sx: Math.random() < .5 ? 1 : -1, sz: Math.random() < .5 ? 1 : -1, v: 0, sp: 1 + Math.random() * .7, s: name ? 1 : Math.random() < .22 ? .68 : .95 + Math.random() * .1, name: name || pick(FIRST) + ' ' + pick(LAST), f: Math.random() * 9 };p.v = anyone(p.s < .8);[p.x, p.z] = corner(i, j, p.sx, p.sz); stepPed(p); return p; }
+const bathers = []; // stehen im Sommer im Wasser
+ let bathT = 0;
 let pedScale = 1; // von weit oben werden Figuren größer gezeichnet, damit man sie sieht
 function people(dt, time) {
   const night = S.tod < 5.5 || S.tod > 23 ? .25 : 1, want = walks.length ? Math.min(300, Math.ceil(stats.pop * .45 * night), walks.length * 2) : 0;
   if (peds.length < want) for (let q = 0; q < 2; q++) { const [i, j] = pick(walks); peds.push(makePed(i, j)); } else if (peds.length > want + 4) { const p = peds.pop(); if (p === talk) talk = null; }
-  const cnt = PV.map(() => 0); let u = 0;
+  const cnt = PV.map(() => 0), cnh = HI.map(() => 0), cp = camera.position; let u = 0, nah = 0;
   for (let n = peds.length - 1; n >= 0; n--) { const p = peds[n]; if (!walkAt(p.i, p.j)) { peds.splice(n, 1); if (p === talk) talk = null; continue; }
     const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz); if (d < .15) stepPed(p); else if (p !== talk) { const s = Math.min(d, p.sp * dt); p.x += dx / d * s; p.z += dz / d * s; const a = Math.atan2(dx, dz), e = Math.atan2(Math.sin(a - (p.a || 0)), Math.cos(a - (p.a || 0))); p.a = (p.a || 0) + e * Math.min(1, dt * 8); }
-    if (cnt[p.v] >= 60) continue; const w = p === talk ? 0 : Math.sin((time + p.f) * p.sp * 7); _q.setFromEuler(_e.set(0, (p.a || 0) + w * .1, w * .06, 'YXZ')); _m.compose(_p.set(p.x, groundY(p.x, p.z) + Math.abs(w) * .05, p.z), _q, _s.setScalar(p.s * 1.08 * pedScale)); PV[p.v].setMatrixAt(cnt[p.v]++, _m); if (S.weather === 'regen' && u < 320) { umb.setMatrixAt(u, _m); umb.setColorAt(u++, lin(COLS[(p.v * 3 + n) % 7])); } }
-  PV.forEach((m, i) => { m.count = cnt[i]; m.instanceMatrix.needsUpdate = true; }); umb.count = u; umb.instanceMatrix.needsUpdate = true; if (umb.instanceColor) umb.instanceColor.needsUpdate = true;
+    const go = p === talk || d < .15 ? 0 : 1; p.go = (p.go || 0) + (go - (p.go || 0)) * Math.min(1, dt * 7); p.ph = (p.ph ?? p.f) + dt * p.sp * 4 / p.s; // Schritte passen zum Tempo
+    const hi = Math.hypot(p.x - cp.x, cp.y - 1, p.z - cp.z) < 16 && cnh[p.v] < 8 && nah++ < 24, L = hi ? HI : PV, C = hi ? cnh : cnt; if (C[p.v] >= (hi ? 8 : 60)) continue;
+    _m.compose(_p.set(p.x, groundY(p.x, p.z) - Math.abs(Math.sin(p.ph)) * .035 * p.go * p.s, p.z), _q.setFromAxisAngle(UP, p.a || 0), _s.setScalar(p.s * 1.03 * pedScale)); L[p.v].steps.setXY(C[p.v], p.ph, p.go * .46); L[p.v].setMatrixAt(C[p.v]++, _m); if (S.weather === 'regen' && u < 320) { umb.setMatrixAt(u, _m); umb.setColorAt(u++, lin(COLS[(p.v * 3 + n) % 7])); } }
+  // Badegäste: an warmen Sommertagen stehen Leute in Ufernähe im Wasser
+  if ((bathT -= dt) < 0) {
+    bathT = 3; const shore = []; if (S.season === 1 && S.weather === 'klar' && S.tod > 9 && S.tod < 20.5) for (let k = 0; k < N * N; k++) if (S.g[k] === 5 && !S.r[k]) { const i = k % N, j = Math.floor(k / N); if ([0, 1, 2, 3].some(d => inMap(i + DX[d], j + DZ[d]) && S.g[idx(i + DX[d], j + DZ[d])] !== 5)) shore.push(k); }
+    for (let n = bathers.length - 1; n >= 0; n--) if (!shore.includes(bathers[n].k)) bathers.splice(n, 1); const want = shore.length ? Math.min(16, Math.ceil(stats.pop / 9), shore.length) : 0; if (bathers.length > want) bathers.length = want;
+    while (bathers.length < want) { const k = pick(shore), kid = Math.random() < .3; bathers.push({ k, v: ADULTS + KIDS + (kid ? 2 : 0) + (Math.random() < .5 ? 1 : 0), s: kid ? .68 : 1, a: Math.random() * 6.3, f: Math.random() * 9 }); }
+  }
+  for (const q of bathers) { const t = time * .25 + q.f, x = toPos(q.k % N) + Math.sin(t) * 2.4, z = toPos(Math.floor(q.k / N)) + Math.cos(t * .8) * 2.4, hi = Math.hypot(x - cp.x, cp.y, z - cp.z) < 16 && cnh[q.v] < 8 && nah++ < 24, L = hi ? HI : PV, C = hi ? cnh : cnt; if (C[q.v] >= (hi ? 8 : 60)) continue;
+    _m.compose(_p.set(x, -.7 - 1.36 * q.s + Math.sin(time * 1.7 + q.f) * .05, z), _q.setFromAxisAngle(UP, Math.atan2(Math.cos(t), -.8 * Math.sin(t * .8))), _s.setScalar(q.s * 1.03)); L[q.v].steps.setXY(C[q.v], time * 2.4 + q.f, .75); L[q.v].setMatrixAt(C[q.v]++, _m); if (phase === 'walk' && Math.random() < dt * .5) ripple(x, z, .8); }
+  for (const [L, C] of [[PV, cnt], [HI, cnh]]) L.forEach((m, i) => { m.count = C[i]; if (C[i]) m.instanceMatrix.needsUpdate = m.steps.needsUpdate = true; }); umb.count = u; umb.instanceMatrix.needsUpdate = true; if (umb.instanceColor) umb.instanceColor.needsUpdate = true;
 }
 let talk = null;
 // ---------- Himmel ----------

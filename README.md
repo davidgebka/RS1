@@ -20,6 +20,7 @@ Ein 3D-Städtebauspiel für den Browser.
 | --- | --- |
 | `js/catalog.js` | alles, was man bauen kann: Wert, Aussehen, Nutzen |
 | `js/geo.js` | Formen-Baukasten und Material (Fensterlicht, Laub, Schnee) |
+| `js/beings.js` | Menschen und Tiere: Körper, Gesichter, Bewegung |
 | `js/world.js` | Spielstand, Gelände, Objekte, Speichern |
 | `js/curves.js` | Kurven für Straßen und Wege |
 | `js/inside.js` | Räume, Möbel und Leute in den Gebäuden |

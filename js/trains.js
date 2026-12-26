@@ -52,11 +52,13 @@ function addTrain(type, i, j, from) { const f = seg(i, j, from), t = { type, seg
 function at(t, s) { for (const g of t.segs) { if (s <= g.len) { let n = 1; while (n < g.cum.length - 1 && g.cum[n] < s) n++; const a = g.pts[n - 1], b = g.pts[n], f = (s - g.cum[n - 1]) / (g.cum[n] - g.cum[n - 1] || 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; } s -= g.len; } const l = t.segs[t.segs.length - 1].pts; return l[l.length - 1]; }
 function place3(t) { for (let k = 0; k < t.n; k++) { const m = t.s - k * UNIT - UNIT / 2, a = at(t, Math.max(0, m + 2.3)), b = at(t, Math.max(0, m - 2.3)); t.u[k] = { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, ang: Math.atan2(a[0] - b[0], a[1] - b[1]) }; } }
 function turnTrain(t) { const inside = []; let p = 0; for (const g of t.segs) { inside.push(p + g.len > t.s - t.L && p < t.s && g.done); p += g.len; } t.segs.forEach((g, n) => { [g.in, g.out] = [g.out, g.in]; g.pts = g.pts.slice().reverse(); Object.assign(g, measure(g.pts)); g.done = inside[n]; }); t.segs.reverse(); t.s = t.total - (t.s - t.L); t.rev ^= 1; }
+const onCrossing = (i, j) => allCars().some(c => [0, .5].some(f => toTile(c.x - Math.sin(c.ang || 0) * c.len * f) === i && toTile(c.z - Math.cos(c.ang || 0) * c.len * f) === j));
 function runTrains(dt) {
   for (const t of trains) {
     if (t.wait > 0) { t.wait -= dt; if (t.wait <= 0 && t.end) { t.end = 0; turnTrain(t); place3(t); } continue; }
     const dead = extend(t, 60); let left = dead ? t.total - t.s - .05 : 1e9, halt = null, p = -t.s; for (const g of t.segs) { const q = p + g.len / 2 + t.L / 2; if (!g.done && q > -.5 && q < left && stops.has(idx(g.i, g.j))) { left = q; halt = g; break; } p += g.len; }
     const h = t.u[0], fx = Math.sin(h.ang), fz = Math.cos(h.ang); for (const o of trains) if (o !== t) for (const q of o.u) { const dx = q.x - h.x, dz = q.z - h.z; if (Math.hypot(dx, dz) < 16 && dx * fx + dz * fz > 0) left = Math.min(left, 0); }
+    p = -t.s; for (const g of t.segs) { if (p > 60) break; if (p > -2 && S.r[idx(g.i, g.j)] === 4 && onCrossing(g.i, g.j) && p - 2.5 < left) { left = Math.max(0, p - 2.5); halt = null; } p += g.len; } // steht noch ein Auto auf dem Übergang, bremst der Zug
     const v = Math.min(t.max, Math.sqrt(Math.max(0, 5 * left))); t.sp += Math.max(-9 * dt, Math.min(2.6 * dt, v - t.sp)); if (left <= 0) t.sp = 0; t.s += Math.min(t.sp * dt, Math.max(0, left));
     if (left < .25 && (halt || dead)) { t.sp = 0; t.wait = halt ? 5 : 2.5; if (halt) { halt.done = 1; bell(t); } if (dead && t.total - t.s < .4) t.end = 1; }
     while (t.segs.length > 2 && t.s - t.L - t.segs[0].len > 3) { const g = t.segs.shift(); t.s -= g.len; t.total -= g.len; } place3(t);

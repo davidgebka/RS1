@@ -38,7 +38,7 @@ const inside01 = p => Math.abs(p[0]) <= .5 && Math.abs(p[1]) <= .5;
 // baut alles, was auf der Skizze steht und noch nicht da ist
 function buildSketch() {
   const R = S.sketch.map(s => [s, s.t ? null : readStroke(s)]), empty = !S.objs.some(o => DEF[o.t].lot); let roads = 0;
-  for (const [s, r] of R) if (r && r.area && r.area !== 'wald') { let n = 0; for (const [i, j] of areaTiles(s, r.fill)) if (setGround(r.area, i, j)) n++; if (n) count(r.area, n); }
+  for (const [s, r] of R) if (r && r.area && r.area !== 'wald') { let n = 0; for (const [i, j] of areaTiles(s, r.fill)) if (!S.r[idx(i, j)] && setGround(r.area, i, j)) n++; if (n) count(r.area, n); }
   for (const id of ['strasse', 'weg', 'schiene']) { const all = []; for (const [s, r] of R) if (r && r.line === id) for (const c of strokeCells(s.p)) {
       if (c.length < 2) continue; const a = c[0], b = c[c.length - 1], g = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]); if (c.length > 8 && g > 1 && g < 5) { const e = [b]; followCells(e, a); c.push(...e.slice(1)); } // fast geschlossene Runde schließen
       const v = DEF[id].ground[1], is = (i, j) => inMap(i, j) && (S.r[idx(i, j)] === v || S.r[idx(i, j)] === 4); for (const [i, j] of c) { let clump = false; for (const x of [-1, 1]) for (const y of [-1, 1]) if (is(i + x, j) && is(i, j + y) && is(i + x, j + y)) clump = true; if (!clump && setGround(id, i, j)) { all.push([i, j]); count(id); } } }

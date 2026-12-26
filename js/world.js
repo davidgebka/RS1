@@ -65,13 +65,16 @@ function matrixOf(o, out, whole) {
 }
 function touch(o) { dirty.add(keyOf(o)); o._k = keyOf(o); let b = buckets.get(o._k); if (!b) buckets.set(o._k, b = { list: new Set(), t: o.t }); b.list.add(o); }
 function untouch(o) { const b = buckets.get(o._k); if (b) { b.list.delete(o); dirty.add(o._k); } dropLabel(o); }
+// nah dran: feine Tiere, weit weg oder in großen Herden: grobe
+function beastDetail(b) { const c = camera.position, o = b.arr[0], far = !b.arr.some(q => Math.hypot(q.x - c.x, c.y, q.z - c.z) < 26) || b.arr.length > 60, k = keyOf(o) + '|fern'; let g = geoCache.get(far ? k : keyOf(o)); if (!g) { if (far) { FINE = 0; const G = new Geo(7); DEF[o.t].b(G, o.p.c || DEF[o.t].c); FINE = 1; geoCache.set(k, g = G.build()); } else g = geoOf(o); } b.mesh.geometry = g; }
+let beastT = 0;
 function flush() {
   if (!dirty.size) return;
   for (const k of dirty) {
     const b = buckets.get(k); if (!b) continue;
     for (const f of ['mesh', 'anim']) if (b[f]) { objGroup.remove(b[f]); b[f].dispose(); b[f] = null; }
     if (!b.list.size) { buckets.delete(k); continue; }
-    const arr = b.arr = [...b.list], m = b.mesh = new THREE.InstancedMesh(geoOf(arr[0]), MAT, arr.length);
+    const arr = b.arr = [...b.list], m = b.mesh = new THREE.InstancedMesh(geoOf(arr[0]), DEF[b.t].animal ? BEAST : MAT, arr.length); if (DEF[b.t].animal) { m.customDepthMaterial = BEASTDEPTH; beastDetail(b); }
     arr.forEach((o, i) => m.setMatrixAt(i, matrixOf(o, _m, true))); m.computeBoundingSphere(); // Hülle für die volle Größe, auch während das Haus noch wächst
     arr.forEach((o, i) => { if (o.rise !== undefined) m.setMatrixAt(i, matrixOf(o, _m)); });
     m.castShadow = m.receiveShadow = true; m.userData.b = b; objGroup.add(m);
@@ -83,6 +86,7 @@ function flush() {
 const animGeo = {}; let scenery = true;
 const _e = new THREE.Euler(), _m2 = new THREE.Matrix4();
 function animate(dt, time) {
+  if ((beastT -= dt) < 0) { beastT = .3; for (const b of buckets.values()) if (b.mesh && DEF[b.t].animal) beastDetail(b); }
   for (const o of rising) { if (o.wait > 0) { o.wait -= dt; continue; } o.rise = Math.min(1, o.rise + dt / (DEF[o.t].lot ? 1.3 : .35)); if (o.rise >= 1) { delete o.rise; rising.delete(o); } const b = buckets.get(o._k), i = b && b.arr ? b.arr.indexOf(o) : -1; if (i >= 0) { b.mesh.setMatrixAt(i, matrixOf(o, _m)); b.mesh.instanceMatrix.needsUpdate = true; } }
   for (const b of buckets.values()) if (b.anim) {
     const an = DEF[b.t].anim; _e.set(0, an.axis === 'y' ? time * an.v : 0, an.axis === 'z' ? -time * an.v : 0);

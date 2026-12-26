@@ -48,7 +48,11 @@ function drawSel() { selBox.visible = !!sel; if (!sel) return; const b = geoOf(s
 // ---------- Bauen ----------
 function canGround(id, i, j) { return inMap(i, j) && !occ[idx(i, j)] && !(id === 'wasser' && S.r[idx(i, j)]); }
 function setGround(id, i, j) {
-  let [w, v] = DEF[id].ground, k = idx(i, j); if (!canGround(id, i, j) || S[w][k] === v) return false;
+  let [w, v] = DEF[id].ground, k = idx(i, j); if (!canGround(id, i, j)) return false;
+  if (w === 'g' && v !== 5 && S.r[k]) { // Rasen, Sand usw. über einer Straße oder Schiene: die kommt weg, unter einer Brücke bleibt das Wasser
+    const wet = S.g[k] === 5; S.r[k] = 0; if (!wet) S.g[k] = v; groundChanged(i, j); for (const o of S.objs.slice()) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j) { if (blocked(o) || /^(ampel|laterne|stop$)/.test(o.t)) removeObj(o); else refresh(o); } return true;
+  }
+  if (S[w][k] === v) return false;
   if (w === 'r') { const c = S.r[k]; if (c === 4 || (v === 2 && c === 3)) return false; if ((v === 1 && c === 3) || (v === 3 && c === 1)) v = 4; } /* Straße trifft Schiene: Bahnübergang */ S[w][k] = v; groundChanged(i, j);
   if (w === 'r' || v >= 2) for (const o of S.objs.slice()) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j && (v === 5 && w === 'g' ? !DEF[o.t].water : w === 'g' ? DEF[o.t].water || o.free : DEF[o.t].cat === 'natur' && (Math.abs(o.x - toPos(i)) < 2.6 || Math.abs(o.z - toPos(j)) < 2.6 || o.free))) removeObj(o); // Pflanzen im Weg verschwinden
   for (const o of S.objs) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j) refresh(o); return true;
@@ -146,7 +150,7 @@ const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagNam
 addEventListener('keydown', e => {
   if (typing() || !$('dialog').hidden) { if (e.key === 'Escape') { if (!$('dialog').hidden) closeDialog(); else document.activeElement.blur(); } return; } const k = e.key.toLowerCase();
   if (phase === 'paper') { if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); sketchUndo(); } return; }
-  if (phase === 'walk') { if (ride) { if (!e.repeat && (k === 'escape' || k === 'e' || k === 'enter')) getOff(); return; } if (k === 'escape') inside ? leave() : drive ? getOut() : endWalk(); if (!e.repeat) { if (k === 'e' || k === 'enter') inside ? leave() : drive ? getOut() : doorOf && enter(doorOf); else if (k === 'f' && !inside) drive ? getOut() : getIn(carOf); else if (k === ' ' && drive) honk(); } keys[k] = 1; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); return; } if (phase !== 'play') return;
+  if (phase === 'walk') { if (ride) { if (!e.repeat && (k === 'escape' || k === 'e' || k === 'enter')) getOff(); return; } if (k === 'escape') inside ? leave() : drive ? getOut() : endWalk(); if (!e.repeat) { if (k === 'e' || k === 'enter') inside ? leave() : drive ? getOut() : doorOf && enter(doorOf); else if (k === 'f' && !inside && !walk.swim) drive ? getOut() : getIn(carOf); else if (k === ' ' && drive) honk(); } keys[k] = 1; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); return; } if (phase !== 'play') return;
   if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } if (k === 'y') { e.preventDefault(); redo(); } return; }
   if (k === 'escape') { if (tool) setTool(null); else select(null); closePops(); } else if (k === 'r') rotate(e.shiftKey ? -1 : 1); else if ((k === 'delete' || k === 'backspace') && sel) removeSel(); else if (k === 'm' && sel) moveSel(); else if (k === 'c' && sel) copySel(); else if (k === 'x') setTool(tool?.erase ? null : { erase: 1 }); else keys[k] = 1; if (k.startsWith('arrow')) e.preventDefault();
 });
@@ -157,17 +161,30 @@ function moveSel() { const o = sel; ghostRot = o.a; setTool({ t: o.t, p: o.p, mo
 function copySel() { const o = sel, p = structuredClone(o.p); delete p.name; ghostRot = o.a; setTool({ t: o.t, p, keep: 1, turned: DEF[o.t].lot ? 0 : 1 }); }
 
 // ---------- Spaziergang ----------
-function startWalk() { setTool(null); select(null); let best = [0, 0], bd = 1e9; for (const [i, j] of walks) { const d = Math.hypot(toPos(i) - goalV.x, toPos(j) - goalV.z); if (d < bd) { bd = d; best = corner(i, j, 1, 1); } } if (bd > 1e8) best = [goalV.x, goalV.z]; walk.x = best[0]; walk.z = best[1]; walk.yaw = goalV.yaw; walk.pitch = 0; setPhase('walk'); }
+function startWalk() { setTool(null); select(null); let best = [0, 0], bd = 1e9; for (const [i, j] of walks) { const d = Math.hypot(toPos(i) - goalV.x, toPos(j) - goalV.z); if (d < bd) { bd = d; best = corner(i, j, 1, 1); } } if (bd > 1e8) best = [goalV.x, goalV.z]; walk.x = best[0]; walk.z = best[1]; walk.yaw = goalV.yaw; walk.pitch = 0; walk.swim = false; walk.h = undefined; setPhase('walk'); }
 function endWalk() { if (inside) leave(); if (drive) getOut(); if (ride) getOff(); goalV.x = walk.x; goalV.z = walk.z; goalV.dist = Math.min(goalV.dist, 120); setPhase('play'); }
 function free(x, z) { const i = toTile(x), j = toTile(z); if (!inMap(i, j)) return false; if (isWater(i, j) && !S.r[idx(i, j)] && curveDist(x, z, 1) > 3.7 && curveDist(x, z, 2) > 3.7 && curveDist(x, z, 3) > 3.7) return false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (inMap(i + a, j + b)) { const o = byId.get(occ[idx(i + a, j + b)]); if (o && insideBody(o, x, z, .5)) return false; } return true; }
+// Baden: im Sommer geht es zu Fuß ins Wasser, bei Inseln auch ein Stück aufs Meer hinaus
+const wet = (x, z) => { const i = toTile(x), j = toTile(z); return inMap(i, j) ? S.g[idx(i, j)] === 5 : sea.visible && Math.max(Math.abs(x), Math.abs(z)) < HALF + 70; };
+const rings = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; m.position.y = -.68; scene.add(m); return m; }); let ringN = 0, ringT = 0, coldT = 0;
+function ripple(x, z, big = 1) { const m = rings[ringN++ % rings.length]; m.position.x = x; m.position.z = z; m.userData = { t: 0, big }; m.visible = true; }
+function ripples(dt) { for (const m of rings) if (m.visible) { const u = m.userData; u.t += dt; m.scale.setScalar(.3 + u.t * 1.1 * u.big); m.material.opacity = Math.max(0, .5 - u.t * .28); if (u.t > 1.8) m.visible = false; } }
+const canGo = (x, z) => (free(x, z) && !(walk.swim && wet(x, z))) || (S.season === 1 && wet(x, z) && (walk.swim || !(wet(walk.x, walk.z) && free(walk.x, walk.z)))); // von Brücken fällt man nicht herunter
+function swimStep(dt, moving) {
+  const was = walk.swim; walk.swim = wet(walk.x, walk.z) && (was || !free(walk.x, walk.z)); if (walk.swim !== !!was) { placeDraw(); if (walk.swim) { snd(190, .25); for (const q of [.7, 1.2, 1.8]) ripple(walk.x, walk.z, q); } }
+  if (walk.swim && moving && (ringT -= dt) < 0) { ringT = .45; ripple(walk.x - Math.sin(walk.yaw) * .9, walk.z - Math.cos(walk.yaw) * .9); }
+}
 function moveCam(dt) {
+  ripples(dt);
   if (phase === 'walk') {
     if (ride) return rideStep(dt); if (drive) return driveStep(dt);
     let mx = walk.mx, mz = walk.mz; if (keys.w || keys.arrowup) mz -= 1; if (keys.s || keys.arrowdown) mz += 1; if (keys.a) mx -= 1; if (keys.d) mx += 1; if (keys.arrowleft) walk.yaw += dt * 1.8; if (keys.arrowright) walk.yaw -= dt * 1.8; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-    const s = dt * (keys.shift ? 11 : 5), c = Math.cos(walk.yaw), n = Math.sin(walk.yaw), dx = (mx * c + mz * n) * s, dz = (-mx * n + mz * c) * s;
+    const s = dt * (keys.shift ? 11 : 5) * (walk.swim && !inside ? .45 : 1), c = Math.cos(walk.yaw), n = Math.sin(walk.yaw), dx = (mx * c + mz * n) * s, dz = (-mx * n + mz * c) * s;
     if (inside) { walkInside(dt, dx * .7, dz * .7); if (inside) { const sy = stairAt(inside, walk.x, walk.z); camera.position.set(walk.x, 1.6 + (sy ? sy.y : 0) + (l ? Math.sin(performance.now() * .011) * .025 : 0), walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); return; } } else { walkOutside(dt, dx, dz); if (inside) return moveCam(0); }
-    const stuck = !free(walk.x, walk.z); if (stuck || free(walk.x + dx, walk.z)) walk.x += dx; if (stuck || free(walk.x, walk.z + dz)) walk.z += dz;
-    camera.position.set(walk.x, groundY(walk.x, walk.z) * (S.r[idx(Math.max(0, Math.min(N - 1, toTile(walk.x))), Math.max(0, Math.min(N - 1, toTile(walk.z))))] ? 1 : 1) + 1.7 + (l ? Math.sin(performance.now() * .011) * .035 : 0), walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); return;
+    const stuck = !canGo(walk.x, walk.z) && !walk.swim, ox = walk.x, oz = walk.z; if (stuck || canGo(walk.x + dx, walk.z)) walk.x += dx; if (stuck || canGo(walk.x, walk.z + dz)) walk.z += dz;
+    if (S.season !== 1 && l && (coldT -= dt) < 0 && Math.hypot(walk.x - ox, walk.z - oz) < s * .5 && wet(ox + dx * 6, oz + dz * 6)) { coldT = 6; $('place').hidden = false; $('place').innerHTML = '<b>Brrr, zu kalt!</b><span>Baden geht im Sommer.</span>'; setTimeout(placeDraw, 3500); }
+    swimStep(dt, l); const t = performance.now(), ht = walk.swim ? -.28 + Math.sin(t * .0021) * .05 : groundY(walk.x, walk.z) + 1.7; walk.h = walk.h === undefined || Math.abs(walk.h - ht) > 4 ? ht : walk.h + (ht - walk.h) * (1 - Math.exp(-dt * 9));
+    camera.position.set(walk.x, walk.h + (l && !walk.swim ? Math.sin(t * .011) * .035 : 0), walk.z); camera.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ'); return;
   }
   if (phase === 'play') { let x = 0, y = 0; if (keys.w || keys.arrowup) y += 1; if (keys.s || keys.arrowdown) y -= 1; if (keys.a || keys.arrowleft) x += 1; if (keys.d || keys.arrowright) x -= 1; if (x || y) panPx(x * dt * 620, y * dt * 620); if (keys.q) goalV.yaw -= dt * 1.5; if (keys.e) goalV.yaw += dt * 1.5; if (keys['+']) goalV.dist *= 1 - dt; if (keys['-']) goalV.dist *= 1 + dt; clampV(); }
   if (phase === 'title') goalV.yaw += dt * .018;
