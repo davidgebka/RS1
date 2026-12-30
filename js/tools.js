@@ -86,7 +86,7 @@ function toolDown(e) {
   else { showGhost(p); act.last = p; }
 }
 function previewLine() { const ok = act.cells.filter(([i, j]) => canGround(tool.t, i, j)); showCells(ok); }
-function brushAt(p) { const b = brush - 1, i = toTile(p.x), j = toTile(p.z); for (let a = -b; a <= b; a++) for (let q = -b; q <= b; q++) if (a * a + q * q <= b * b + 1 || !b) { if (!b && (a || q)) continue; if (setGround(tool.t, i + a, j + q)) act.n++; } }
+function brushAt(p) { const b = brush - 1, i = toTile(p.x), j = toTile(p.z); if (!inMap(i, j)) return; /* außerhalb des Baulands malt der Pinsel nichts */ for (let a = -b; a <= b; a++) for (let q = -b; q <= b; q++) if (a * a + q * q <= b * b + 1 || !b) { if (!b && (a || q)) continue; if (setGround(tool.t, i + a, j + q)) act.n++; } }
 function eraseAt(e, p) {
   if (act.mode === 'o') { const o = objAt(e.clientX, e.clientY); if (o) { demolish(o); flush(); act.n++; } return; }
   const i = toTile(p.x), j = toTile(p.z); if (!inMap(i, j) || occ[idx(i, j)]) return; const k = idx(i, j); if (S.r[k]) { S.r[k] = 0; } else if (S.g[k] > 1) { S.g[k] = 0; } else return; for (const o of S.objs.slice()) if (!DEF[o.t].lot && toTile(o.x) === i && toTile(o.z) === j) { if (blocked(o)) removeObj(o); else refresh(o); } groundChanged(i, j); snd(150, .1); act.n++;
@@ -165,7 +165,7 @@ function startWalk() { setTool(null); select(null); let best = [0, 0], bd = 1e9;
 function endWalk() { if (inside) leave(); if (drive) getOut(); if (ride) getOff(); goalV.x = walk.x; goalV.z = walk.z; goalV.dist = Math.min(goalV.dist, 120); setPhase('play'); }
 function free(x, z) { const i = toTile(x), j = toTile(z); if (!inMap(i, j)) return false; if (isWater(i, j) && !S.r[idx(i, j)] && curveDist(x, z, 1) > 3.7 && curveDist(x, z, 2) > 3.7 && curveDist(x, z, 3) > 3.7) return false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (inMap(i + a, j + b)) { const o = byId.get(occ[idx(i + a, j + b)]); if (o && insideBody(o, x, z, .5)) return false; } return true; }
 // Baden: im Sommer geht es zu Fuß ins Wasser, bei Inseln auch ein Stück aufs Meer hinaus
-const wet = (x, z) => { const i = toTile(x), j = toTile(z); return inMap(i, j) ? S.g[idx(i, j)] === 5 : sea.visible && Math.max(Math.abs(x), Math.abs(z)) < HALF + 70; };
+const wet = (x, z) => { const i = toTile(x), j = toTile(z); return inMap(i, j) ? S.g[idx(i, j)] === 5 : outerWater(x, z) > 1 && Math.max(Math.abs(x), Math.abs(z)) < HALF + 70; };
 const rings = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; m.position.y = -.68; scene.add(m); return m; }); let ringN = 0, ringT = 0, coldT = 0;
 function ripple(x, z, big = 1) { const m = rings[ringN++ % rings.length]; m.position.x = x; m.position.z = z; m.userData = { t: 0, big }; m.visible = true; }
 function ripples(dt) { for (const m of rings) if (m.visible) { const u = m.userData; u.t += dt; m.scale.setScalar(.3 + u.t * 1.1 * u.big); m.material.opacity = Math.max(0, .5 - u.t * .28); if (u.t > 1.8) m.visible = false; } }

@@ -222,32 +222,53 @@ waterMat.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = s
   vec2 w=vW.xz; vec3 wn=normalize(vec3(sin(w.x*.9+uTime*1.1)*.05+sin(w.y*1.7-w.x*.6+uTime*1.6)*.05,1.,cos(w.y*.8+uTime)*.05+cos(w.x*1.9+w.y*.7-uTime*1.3)*.05)); normal=normalize((viewMatrix*vec4(wn,0.)).xyz);`); };
 const water = new THREE.Mesh(new THREE.PlaneGeometry(N * T, N * T).rotateX(-Math.PI / 2), waterMat); water.position.y = -.7; water.receiveShadow = true; scene.add(water);
 
-// Umgebung außerhalb des Baulands
-const meadow = (function () {
-  const G = new Geo(5), R = rng(11), far = 1500;
-  const o = GRASS[2];
-  for (const [x, z, w, d] of [[0, -(HALF + far) / 2, 2 * far, far - HALF], [0, (HALF + far) / 2, 2 * far, far - HALF], [-(HALF + far) / 2, 0, far - HALF, 2 * HALF], [(HALF + far) / 2, 0, far - HALF, 2 * HALF]]) G.flat(x, -.02, z, w, d, o);
-  for (let i = 0; i < 34; i++) { const a = i / 34 * Math.PI * 2 + R() * .2, q = 760 + R() * 480; G.ball(Math.cos(a) * q, -30, Math.sin(a) * q, 130 + R() * 150, ['#5f8f45', '#6a9a4c', '#58874a'][i % 3], 0, .45 + R() * .3, 2); }
-  for (let i = 0; i < 620; i++) { const a = R() * Math.PI * 2, q = HALF * 1.12 + R() * R() * 420, x = Math.max(-1, Math.min(1, Math.cos(a) * 1.4)) * q, z = Math.max(-1, Math.min(1, Math.sin(a) * 1.4)) * q, h = 6 + R() * 5; if (R() < .5) { G.cyl(x, 0, z, 2.6, h, '#38704a', 0, .1, 7); } else { G.cyl(x, 0, z, .3, h * .5, '#6b4a33', 0, .2, 5); G.ball(x, h * .65, z, h * .34, G5[i % 5], 5); } }
-  for (let i = 0; i < 26; i++) { const s = i % 4, u = (R() - .5) * 900, v = HALF + 60 + R() * 160, [x, z] = s === 0 ? [u, v] : s === 1 ? [u, -v] : s === 2 ? [v, u] : [-v, u]; G.box(x, 0, z, 50 + R() * 40, .06, 30 + R() * 30, ['#d8c46a', '#8fb24e', '#b99a5a'][i % 3], 0, R()); }
-  const m = new THREE.Mesh(G.build(), MAT); scene.add(m); return m;
-})();
-// Meer statt Wiese, sobald der Rand des Baulands überwiegend Wasser ist (Insel)
-const sea = new THREE.Group(); sea.visible = false; scene.add(sea);
-{
-  const G = new Geo(8), R = rng(23), far = 1500, L = (far - HALF);
-  for (const [x, z, w, d] of [[0, -(HALF + far) / 2, 2 * far, L], [0, (HALF + far) / 2, 2 * far, L], [-(HALF + far) / 2, 0, L, 2 * HALF], [(HALF + far) / 2, 0, L, 2 * HALF]]) G.flat(x, -2.3, z, w, d, '#8c8462');
-  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + R() * .4, q = 520 + R() * 480, x = Math.cos(a) * q, z = Math.sin(a) * q, r = 30 + R() * 45; G.ball(x, -3, z, r * 1.25, '#e3d3a0', 0, .1, 2); G.ball(x, -3, z, r, ['#5f8f45', '#6a9a4c', '#58874a'][i % 3], 0, .3 + R() * .2, 2); for (let k = 0; k < 9; k++) { const b = R() * 6.3, e = r * (.2 + R() * .55), t = 6 + R() * 5; G.cyl(x + Math.cos(b) * e, r * .2 - 2, z + Math.sin(b) * e, 2.8, t, '#38704a', 0, .1, 7); } }
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .5 + R() * .4, q = HALF * 1.5 + R() * 170; G.at(Math.cos(a) * q, -.75, Math.sin(a) * q, R() * 6, g => { g.box(0, 0, 0, 2.4, 1.1, 7, WOOD); g.box(0, 1.1, 0, .18, 9, .18, '#e4ddcf'); g.poly([[0, 2, -.3], [0, 2, -3.6], [0, 9.6, -.3]], '#ffffff').poly([[0, 2, -.3], [0, 9.6, -.3], [0, 2, -3.6]], '#ffffff'); }); }
-  sea.add(new THREE.Mesh(G.build(), MAT));
+// Umgebung außerhalb des Baulands: setzt fort, was am Rand des Baulands liegt.
+// Der Rand ist ein Ring aus 4N Feldern. Jede Uferstelle läuft von dort strahlenförmig nach außen;
+// kleine Landstücke enden als Halbinsel, schmales Wasser läuft als Fluss weiter.
+const RIM = 4 * N, FAR = 1500, OUTC = Object.fromEntries(Object.entries({ grass: '#75a64d', sand: '#e3d3a0', field: '#7a5638', bed: '#8c8462', slope: '#d9c891' }).map(([k, c]) => [k, new THREE.Color(c)]));
+const rimTile = n => { n = (n % RIM + RIM) % RIM; const s = Math.floor(n / N), k = n % N; return s === 0 ? [k, 0] : s === 1 ? [N - 1, k] : s === 2 ? [N - 1 - k, N - 1] : [0, N - 1 - k]; };
+const rimPos = (x, z) => { const s = HALF / Math.max(Math.abs(x), Math.abs(z), .01), a = x * s, b = z * s; return b <= -HALF + .01 ? (a + HALF) / T : a >= HALF - .01 ? N + (b + HALF) / T : b >= HALF - .01 ? 2 * N + (HALF - a) / T : 3 * N + (HALF - b) / T; };
+let coast = { wet: [], all: 0 }, rimKey = '', outer = null;
+function readRim() { // Wasserstücke am Rand mit ihren Landnachbarn
+  const w = Array.from({ length: RIM }, (_, n) => isWater(...rimTile(n))), first = w.findIndex((q, n) => q && !w[(n + RIM - 1) % RIM]), wet = [];
+  if (first < 0) return { wet, all: w[0] ? 1 : 0 };
+  for (let n = first; n < first + RIM;) { let e = n; while (e < first + RIM && w[e % RIM]) e++; let l = e; while (l < first + RIM && !w[l % RIM]) l++; wet.push({ a: n, m: e - n, land: l - e }); n = l; }
+  return { wet, all: 0 };
 }
-let shore = null;
+// Abstand zum Ufer in Metern: positiv im Wasser, negativ an Land
+function outerWater(x, z) {
+  const { wet, all } = coast; if (!wet.length) return all ? 1e4 : -1e4;
+  const r = Math.max(Math.abs(x), Math.abs(z), HALF), D = (r - HALF) / T, w = T * r / HALF, u = rimPos(x, z) + (noise(x / 45 + 50, z / 45 + 50) - .5) * Math.min(D, 8) * .5, open = m => Math.max(0, 1 - m / 110);
+  const cape = m => { const o = open(m); return o ? m / 2 * Math.min(3, D * o / (m * 1.6)) : 0; }; let best = -1e4;
+  for (let n = 0; n < wet.length; n++) { const q = wet[n], narrow = q.m / 2 * (1 - Math.pow(HALF / r, .75 * open(q.m))), lo = q.a + narrow - cape(wet[(n + wet.length - 1) % wet.length].land), hi = q.a + q.m - narrow + cape(q.land); let d = Math.abs(u - (lo + hi) / 2) % RIM; if (d > RIM / 2) d = RIM - d; best = Math.max(best, ((hi - lo) / 2 - d) * w); }
+  return best;
+}
+// Bäume, Hügel, Felder, kleine Inseln und Boote: jedes erscheint nur, wo der Boden passt
+const backdrop = (function () {
+  const G = new Geo(5), items = [], put = (x, z, wet, room, fn) => { const a = G.p.length / 3; fn(); items.push({ x, z, wet, room, a, b: G.p.length / 3 }); }; let R = rng(11);
+  for (let i = 0; i < 34; i++) { const a = i / 34 * Math.PI * 2 + R() * .2, q = 760 + R() * 480, x = Math.cos(a) * q, z = Math.sin(a) * q, s = 130 + R() * 150, h = .45 + R() * .3; put(x, z, 0, s * .75, () => G.ball(x, -30, z, s, ['#5f8f45', '#6a9a4c', '#58874a'][i % 3], 0, h, 2)); }
+  for (let i = 0; i < 620; i++) { const a = R() * Math.PI * 2, q = HALF * 1.12 + R() * R() * 420, x = Math.max(-1, Math.min(1, Math.cos(a) * 1.4)) * q, z = Math.max(-1, Math.min(1, Math.sin(a) * 1.4)) * q, h = 6 + R() * 5, fir = R() < .5; put(x, z, 0, 5, () => { if (fir) G.cyl(x, 0, z, 2.6, h, '#38704a', 0, .1, 7); else { G.cyl(x, 0, z, .3, h * .5, '#6b4a33', 0, .2, 5); G.ball(x, h * .65, z, h * .34, G5[i % 5], 5); } }); }
+  for (let i = 0; i < 26; i++) { const s = i % 4, u = (R() - .5) * 900, v = HALF + 60 + R() * 160, [x, z] = s === 0 ? [u, v] : s === 1 ? [u, -v] : s === 2 ? [v, u] : [-v, u], w = 50 + R() * 40, d = 30 + R() * 30, a = R(); put(x, z, 0, 50, () => G.box(x, 0, z, w, .06, d, ['#d8c46a', '#8fb24e', '#b99a5a'][i % 3], 0, a)); }
+  R = rng(23);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + R() * .4, q = 520 + R() * 480, x = Math.cos(a) * q, z = Math.sin(a) * q, r = 30 + R() * 45; put(x, z, 1, r * 1.4, () => { G.ball(x, -3, z, r * 1.25, '#e3d3a0', 0, .1, 2); G.ball(x, -3, z, r, ['#5f8f45', '#6a9a4c', '#58874a'][i % 3], 0, .3 + R() * .2, 2); for (let k = 0; k < 9; k++) { const b = R() * 6.3, e = r * (.2 + R() * .55), t = 6 + R() * 5; G.cyl(x + Math.cos(b) * e, r * .2 - 2, z + Math.sin(b) * e, 2.8, t, '#38704a', 0, .1, 7); } }); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + .5 + R() * .4, q = HALF * 1.5 + R() * 170, x = Math.cos(a) * q, z = Math.sin(a) * q; put(x, z, 1, 12, () => G.at(x, -.75, z, R() * 6, g => { g.box(0, 0, 0, 2.4, 1.1, 7, WOOD); g.box(0, 1.1, 0, .18, 9, .18, '#e4ddcf'); g.poly([[0, 2, -.3], [0, 2, -3.6], [0, 9.6, -.3]], '#ffffff').poly([[0, 2, -.3], [0, 9.6, -.3], [0, 2, -3.6]], '#ffffff'); })); }
+  const m = new THREE.Mesh(G.build(), MAT); m.items = items; m.frustumCulled = false; scene.add(m); return m;
+})();
 function surroundings() {
-  const rim = []; for (let n = 0; n < N; n++) rim.push([n, 0, 0], [N - 1, n, 1], [n, N - 1, 2], [0, n, 3]);
-  const on = rim.filter(([i, j]) => isWater(i, j)).length > rim.length * .6; sea.visible = on; meadow.visible = !on; water.scale.set(on ? 3000 / (N * T) : 1, 1, on ? 3000 / (N * T) : 1);
-  if (shore) { sea.remove(shore); shore.geometry.dispose(); shore = null; } if (!on) return;
-  const G = new Geo(); for (const [i, j, d] of rim) if (!isWater(i, j)) G.at(toPos(i), 0, toPos(j), Math.PI - d * Math.PI / 2, g => { const h = T / 2; g.poly([[-h, -2.3, h + 2.6], [h, -2.3, h + 2.6], [h, 0, h], [-h, 0, h]], '#d9c891'); }); // Ufer, wo Land bis an den Rand reicht
-  if (G.p.length) sea.add(shore = new THREE.Mesh(G.build(), MAT));
+  const key = Array.from({ length: RIM }, (_, n) => S.g[idx(...rimTile(n))]).join(''); if (key === rimKey) return; rimKey = key; coast = readRim();
+  const wide = coast.wet.length || coast.all ? 2 * FAR / (N * T) : 1; water.scale.set(wide, 1, wide);
+  const SUB = [0, .33, .67], rs = []; for (let r = HALF; r < FAR; r += Math.max(5, (r - HALF) * .09 + 5)) rs.push(r); rs.push(FAR);
+  const W = RIM * 3, P = new Float32Array((W + 1) * rs.length * 3), C = new Float32Array(P.length), I = [], col = new THREE.Color(), g = new THREE.Color(); let v = 0;
+  for (const r of rs) for (let n = 0; n <= W; n++) {
+    const u = Math.floor(n / 3) % RIM + SUB[n % 3], s = Math.floor(u / N), k = (u - s * N) * T - HALF, f = r / HALF, [x, z] = s === 0 ? [k * f, -r] : s === 1 ? [r, k * f] : s === 2 ? [-k * f, r] : [-r, -k * f], d = outerWater(x, z), kind = key[Math.floor(u)], fade = Math.max(0, 1 - (r - HALF) / 45);
+    P[v * 3] = x; P[v * 3 + 1] = d > 0 ? -Math.min(2.3, d * .9) : -.02; P[v * 3 + 2] = z;
+    if (d > 0) col.copy(OUTC.slope).lerp(OUTC.bed, Math.min(1, d / 3)); else { col.copy(OUTC.grass).lerp(g.set(grassAt(x, z)), .6); if (kind === '2' || kind === '3') col.lerp(kind === '2' ? OUTC.sand : OUTC.field, fade); col.lerp(OUTC.sand, Math.max(0, 1 + d / 5)); }
+    C[v * 3] = col.r; C[v * 3 + 1] = col.g; C[v * 3 + 2] = col.b; v++;
+  }
+  for (let a = 0; a < rs.length - 1; a++) for (let n = 0; n < W; n++) { const p = a * (W + 1) + n, q = p + W + 1; I.push(p, p + 1, q, p + 1, q + 1, q); }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('color', new THREE.BufferAttribute(C, 3)); G.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(v), 1)); G.setIndex(I); G.computeVertexNormals();
+  if (outer) { outer.geometry.dispose(); outer.geometry = G; } else { outer = new THREE.Mesh(G, MAT); outer.receiveShadow = true; scene.add(outer); }
+  const show = []; for (const o of backdrop.items) { const d = outerWater(o.x, o.z); if (o.wet ? d > o.room : d < -o.room) for (let q = o.a; q < o.b; q++) show.push(q); } backdrop.geometry.setIndex(show);
 }
 // Rahmen ums Bauland
 const border = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => new THREE.Vector3(x * HALF, .25, z * HALF))), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: .7 })); scene.add(border);
